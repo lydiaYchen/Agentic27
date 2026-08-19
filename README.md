@@ -21,9 +21,9 @@
 <!-- /vscode-markdown-toc --><!-- vscode-markdown-toc -->
 
 
-# [MSGAI26] Modeling and Scaling Generative AI Systems <!-- omit in toc -->
+# [Agentic26] Agentic Systems <!-- omit in toc -->
 
-This repository contains the materials of the **MSc Modeling and Scaling for Generative AI systems** course running in fall 2026 at UNINE. This is part of BeNeFri Master's program.
+This repository contains the materials of the **MSc Agentic Systems** course running in fall 2026 at UNINE. This is part of BeNeFri Master's program.
 
 
 
@@ -38,18 +38,23 @@ This repository contains the materials of the **MSc Modeling and Scaling for Gen
 
 
 
-Course topics include
-- Diffusion models
-- Variational Encoders and Generative Adversarial Networks
-- Large Language Models (LLM) and Transformers
-- Supervised Fine-tuning for LLM
-- Reinforcement Learning for LLM
+Part I
+- Introduction to Agentic Systems
+- Agentic Benchmark: tool use and function calling
+- Harness of Agentic Systems
+- System and KV Cache
+
+Part II
 - Context Engineering
-- Inference-time Compute for LLM
-- KV Cache and Positional Embedding
+- Self-Correction (Lee)
+- Self-Improving (Lee)
+- Distributed SGD
 
-
-
+Part III
+- Self-Evolving
+- Attacks/Defenses for LLMs
+- Safety: Guardrails & Activation Steering ← new
+- Privacy for LLMs
 
 
 
