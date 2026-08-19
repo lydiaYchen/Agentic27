@@ -64,8 +64,8 @@ Part III
 This course will be primarily taught by [Prof. Lydia Y Chen](https://lydiaychen.github.io/)  The course team is composed of a number of PhDs  who support the course through guest lectures and project supervision and a TA who focuses on the grading of homework. 
 
 
--  [Gert Lek](mailto:gert.lek@unine.ch) (Unine PhD student) 
--  [Basile Lewandowski](mailto:basile.lewandowski@unine.c) (Unine PhD student)
+-  [Giulio ](mailto:) (Unine PhD student) 
+-  [Abel](mailto:) (Unine PhD student)
 
 
 Lydia is the responsible instructor of this course and can be reached at **lydiaychen@ieee.org**.
