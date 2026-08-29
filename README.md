@@ -130,40 +130,11 @@ At the end of each project phase we will conduct a short interview (20 minutes p
 
 ## 8. <a name='Relevantreferences'></a>Relevant references
 
-### 8.1 Textbooks and Online Documents
+### Top-Tier University Online Course Materials
 
-* [Understanding Deep Learning](https://udlbook.github.io/udlbook/) by Simon J. D. Prince
-* [Dive into Deep Learning](https://www.d2l.ai/) by Alex Smola et. al.
-* [Build a Large Language Model (From Scratch)](https://sebastianraschka.com/llms-from-scratch/) by Sebastian Raschka
-* [Deep Learning](https://www.deeplearningbook.org/) by Ian Goodfellow, Yoshua Bengio, and Aaron Courville
-* [Hugging Face Transformers Documentation](https://huggingface.co/docs/transformers/) by Hugging Face
-* [Hugging Face NLP Course](https://huggingface.co/learn/nlp-course/) by Hugging Face
-
-
-### 8.2 Useful Code Repositories
-
-
-
-**Diffusion Models for Different Data Modalities**
-
-* **Images:** [Denoising Diffusion Probabilistic Models (DDPM)](https://arxiv.org/abs/2006.11239) by Jonathan Ho, Ajay Jain, and Pieter Abbeel
-* **Images:** [High-Resolution Image Synthesis with Latent Diffusion Models](https://arxiv.org/abs/2112.10752) by Robin Rombach et al.
-* **Images:** [Hugging Face Diffusion Models Course](https://huggingface.co/learn/diffusion-course/) by Hugging Face
-* **Videos:** [Video Diffusion Models](https://arxiv.org/abs/2204.03458) by Jonathan Ho et al.
-* **Videos:** [Stable Video Diffusion: Scaling Latent Video Diffusion Models to Large Datasets](https://arxiv.org/abs/2311.15127) by Andreas Blattmann et al.
-* **Tables:** [Mixed-Type Tabular Data Synthesis with Score-based Diffusion in Latent Space (TabSyn)](https://openreview.net/forum?id=4Ay23yeuz0) by Hengrui Zhang et al.
-
-
-**Large Language Models**
-
-* [Qwen3](https://github.com/QwenLM/Qwen3) — Official repository for the Qwen3 family of open-weight large language models, including examples for inference, deployment, quantization, and training.
-* [Llama Cookbook](https://github.com/meta-llama/llama-cookbook) — Official practical examples for building applications with Llama models, including inference, fine-tuning, RAG, and end-to-end applications.
-* [Llama 2](https://github.com/meta-llama/llama) — Official Llama 2 inference code and examples.
-* [Hugging Face Transformers](https://github.com/huggingface/transformers) — A general framework for using and training pretrained transformer models, including Llama, Qwen, and many other open models.
-* [Hugging Face TRL](https://github.com/huggingface/trl) — Tools for post-training language models, including supervised fine-tuning (SFT), preference optimization (DPO), and reinforcement learning methods such as GRPO.
-
-
-
+* **UC Berkeley CS294/194-196 (Agentic AI):** [UC Berkeley RDI Agentic AI Course Portal](https://rdi.berkeley.edu/agentic-ai/f25)
+* **Stanford University CS224N (NLP with Deep Learning & Agents):** [Stanford CS224N Course Website](https://www.stanford.edu/class/cs224n/)
+* **MIT AI Studio (AI Agents and Agentic Web):** [MIT AI Studio Agentic Web Course](https://aiforimpact.github.io/fall25.html)
 
 
 
