@@ -79,6 +79,14 @@ Lydia is the responsible instructor of this course and can be reached at **lydia
 
 ##  4. 🏆 <a name='Learningobjectives'></a>Learning objectives
 
+LO1. Understand the core architectures, harnesses, and memory systems of agentic AI, including tool use and KV caching.
+
+LO2. Improve agent performance through context engineering, self-correction, self-improving loops, and distributed SGD.
+
+LO3. Design resilient, self-evolving agents hardened against adversarial attacks, prompt injections, and privacy risks.
+
+LO4. Implement runtime safety mechanisms and operational controls using guardrails, activation steering, and trajectory benchmarks.
+
 
 ## 5. ⏱️ <a name='Expectation'></a> Workload and Expectations
 
@@ -127,11 +135,22 @@ At the end of each project phase we will conduct a short interview (20 minutes p
 
 ##  7. 📅 <a name='Detailedschedule'></a>Detailed schedule
 
-
-**Week**|**Lecture Topic**|**Lab Topic**|
-:-----|:-----|:-----|
-
-
+| **Week** | **Lecture Topic** | **Lab Topic** |
+| :--- | :--- | :--- |
+| Week 1 (Feb 23) | 1. Introduction to Agentic Systems | No-Lab |
+| Week 2 (Mar 2) | 2. Agentic Benchmark: Tool Use and Function Calling | Tool Use & Function Calling Benchmarking |
+| Week 3 (Mar 9) | 3. Harness of Agentic Systems | Agentic Harness Engineering |
+| Week 4 (Mar 16) | 4. System and KV Cache | **Quiz 1** |
+| Week 5 (Mar 23) | 5. Context Engineering | Context Engineering |
+| Week 6 (Mar 30) | Easter Holiday - No class | Easter Holiday - No Lab |
+| Week 7 (Apr 6) | 6. Self-Correction | Self-Correction Loops |
+| Week 8 (Apr 13) | 7. Self-Improving | Self-Improving Systems |
+| Week 9 (Apr 20) | 8. Distributed SGD | **Quiz 2** |
+| Week 10 (Apr 27) | 9. Self-Evolving | Self-Evolving Architectures | Project Midterm |
+| Week 11 (May 4) | 10. Attacks/Defenses for LLMs | Adversarial Attacks & Defenses |
+| Week 12 (May 11) | 11. Safety: Guardrails & Activation Steering | Guardrails & Activation Steering |
+| Week 13 (May 18) | 12. Privacy for LLMs | **Quiz 3** |
+| Week 14 (May 25) |  Project Presentation |  |
 
 ## 8. <a name='Relevantreferences'></a>Relevant references
 
