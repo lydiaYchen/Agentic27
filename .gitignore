@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+labs/**/data/cache/
+labs/**/outputs/
+
+# Instructor solutions stay local. Gitignore uses globs, not regular expressions.
+*[sS][oO][lL][vV][eE][dD]*
+*[sS][oO][lL][uU][tT][iI][oO][nN]*

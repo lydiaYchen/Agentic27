@@ -31,7 +31,7 @@ This repository contains the materials of the **MSc Agentic Systems** course run
 ##  1. <a name='Importantlinks'></a>Important links
 
 - [Project description](project.md)
-- [Labs and assignments](lab.md)
+- [Labs and assignments](labs/README.md)
 
 
 ##  2. <a name='Coursedescription'></a>Course description
