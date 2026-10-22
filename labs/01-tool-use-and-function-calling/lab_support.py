@@ -50,13 +50,22 @@ def _parse_call(node):
     Accept named arguments with literal, JSON-compatible values only.
     Raise ValueError for unsupported expressions. Never execute the call.
     """
-    # TODO 1: require ast.Call with no positional arguments (node.args).
-    # Use the supplied _function_name(node.func) to obtain name.
+    if not isinstance(node, ast.Call):
+        raise ValueError("Expected a function call")
+    if node.args:
+        raise ValueError("Only named arguments are supported")
+
+    # TODO 1: set name using _function_name(node.func).
     raise NotImplementedError("Exercise 2: extract the function name")
 
-    # TODO 2: build arguments from node.keywords using ast.literal_eval.
-    # Reject keyword unpacking (kw.arg is None) and duplicate argument names.
-    raise NotImplementedError("Exercise 2: extract the keyword arguments")
+    arguments = {}
+    for kw in node.keywords:
+        if kw.arg is None:
+            raise ValueError("Keyword unpacking is not supported")
+        if kw.arg in arguments:
+            raise ValueError("Duplicate argument name")
+        # TODO 2: store ast.literal_eval(kw.value) under the key kw.arg.
+        raise NotImplementedError("Exercise 2: extract the keyword arguments")
 
     # Supplied checks: keep these after constructing name and arguments.
     _check_json_value(arguments)
