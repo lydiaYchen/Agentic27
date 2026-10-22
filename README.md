@@ -159,6 +159,7 @@ At the end of each project phase we will conduct a short interview (20 minutes p
 * **UC Berkeley CS294/194-196 (Agentic AI):** [UC Berkeley RDI Agentic AI Course Portal](https://rdi.berkeley.edu/agentic-ai/f25)
 * **Stanford University CS224N (NLP with Deep Learning & Agents):** [Stanford CS224N Course Website](https://www.stanford.edu/class/cs224n/)
 * **MIT AI Studio (AI Agents and Agentic Web):** [MIT AI Studio Agentic Web Course](https://aiforimpact.github.io/fall25.html)
+* **National Taiwan University, Hung-yi Lee (Machine Learning 2026):** [AI Agents and Harness Engineering](https://speech.ee.ntu.edu.tw/~hylee/ml/2026-spring.php)
 
 
 
