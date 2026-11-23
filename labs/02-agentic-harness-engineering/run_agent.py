@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 
 from openai import OpenAI
-from lab_support import FILE_TOOLS, SHELL_TOOL, SYSTEM, new_workspace, save_run
+from lab_support import FILE_TOOLS, SHELL_TOOL, SYSTEM, WEB_TOOLS, new_workspace, save_run
 
 LAB = Path(__file__).resolve().parent
 TASKS = {
@@ -15,6 +15,7 @@ TASKS = {
     "revenue": "Calculate total revenue from sales.csv and write only the number to total.txt. Check the file before answering.",
     "missing": "Read delivery_notes.txt. If it is missing, inspect the directory and find the file containing the delivery code. Report the code.",
     "copy": "Inspect the files in this directory. Find the delivery code in notes.txt. Write only that code to delivery.txt, then read the file to verify it.",
+    "web": "Search the web for who created the Trafilatura Python library. Open one result to confirm, then write only the name to answer.txt.",
 }
 
 
@@ -64,8 +65,8 @@ def one_step(task, ask, execute, workspace):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tools", choices=["shell", "files"], default="shell",
-                        help="Tools available to the agent (default: shell)")
+    parser.add_argument("--tools", choices=["shell", "files", "web"], default="shell",
+                        help="Tools available to the agent: shell, files, or files plus web search (default: shell)")
     parser.add_argument("--steer", action="store_true", help="Pause before actions for user input")
     tasks = parser.add_mutually_exclusive_group()
     tasks.add_argument("--task", help="Instruction to give the agent")
@@ -120,11 +121,13 @@ def main(argv=None):
         elif kind == "error":
             print("Error:", data["message"], flush=True)
 
+    if args.tools == "shell" or args.smoke_test:
+        schemas = [SHELL_TOOL]
+    else:
+        schemas = FILE_TOOLS + (WEB_TOOLS if args.tools == "web" else [])
     registry = {schema["function"]["name"]: {
         "schema": schema, "function": getattr(agent, schema["function"]["name"])
-    } for schema in FILE_TOOLS}
-    schemas = [SHELL_TOOL] if args.tools == "shell" or args.smoke_test else [
-        entry["schema"] for entry in registry.values()]
+    } for schema in schemas}
     client = OpenAI(base_url=args.base_url, api_key="local-not-used", timeout=120, max_retries=0)
     ask = make_ask(client, args.model, schemas, record)
     config = {"model": args.model, "base_url": args.base_url, "temperature": 0,

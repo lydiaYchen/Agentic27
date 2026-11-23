@@ -68,6 +68,17 @@ def test_runner_tools(runner, monkeypatch, tmp_path, tools, name, args):
     assert (workspace / "events.jsonl").exists()
 
 
+def test_runner_web_tools(runner, monkeypatch, tmp_path):
+    requests = backend(runner, monkeypatch, [
+        ({"role": "assistant", "tool_calls": [tool("fetch_page", {"url": "ftp://example.org"})]}, "tool_calls"),
+        ({"role": "assistant", "content": "Could not open it"}, "stop"),
+    ])
+    assert runner.main(["--tools", "web", "--task-id", "web", "--output-dir", str(tmp_path)]) == 0
+    names = [t["function"]["name"] for t in requests[0]["tools"]]
+    assert names == ["list_files", "read_file", "write_file", "web_search", "fetch_page"]
+    assert "error" in json.loads(requests[1]["messages"][-1]["content"])
+
+
 def test_smoke_never_executes(runner, monkeypatch, tmp_path):
     backend(runner, monkeypatch, [
         ({"role": "assistant", "tool_calls": [tool("shell", {"command": "touch forbidden.txt"})]}, "tool_calls")])

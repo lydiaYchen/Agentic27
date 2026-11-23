@@ -123,6 +123,15 @@ FILE_TOOLS = [
 ]
 
 
+WEB_TOOLS = [
+    _file_schema("web_search", "Search the web. Returns titles, URLs, and short snippets.",
+                 {"query": {"type": "string", "minLength": 1},
+                  "max_results": {"type": "integer", "minimum": 1, "maximum": 10}}, ["query"]),
+    _file_schema("fetch_page", "Download a web page and return its main text. Long text is clipped and marked truncated.",
+                 {"url": {"type": "string", "pattern": "^https?://"}}, ["url"]),
+]
+
+
 def shell(workspace, command):
     """Give shell the same argument order as the file tools."""
     return run_shell(command, workspace)

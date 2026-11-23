@@ -1,6 +1,9 @@
 """Lab 2: complete the numbered exercises, following lab.ipynb."""
 import json
 from jsonschema import validate, ValidationError
+from ddgs import DDGS
+from ddgs.exceptions import DDGSException
+import trafilatura
 from lab_support import (
     SYSTEM, SHELL_TOOL, run_shell, shell, workspace_path, read_text_file,
     cancel_calls,
@@ -73,3 +76,16 @@ def read_file(workspace, path):
 def write_file(workspace, path, content):
     # Resolve the path, write UTF-8 text, and return path/characters_written.
     raise NotImplementedError("Exercise 4: write_file")
+
+
+# Extra exercise: web tools. They ignore workspace but keep the same signature.
+def web_search(workspace, query, max_results=5):
+    # Call DDGS().text with safesearch="on"; return title, url (href), and snippet (body) for each result.
+    # Raise ValueError if the search fails with DDGSException.
+    raise NotImplementedError("Extra exercise: web_search")
+
+
+def fetch_page(workspace, url):
+    # Use trafilatura.fetch_url and trafilatura.extract; raise ValueError if either returns None.
+    # Return url, content clipped to 4000 characters, and truncated.
+    raise NotImplementedError("Extra exercise: fetch_page")

@@ -131,7 +131,8 @@ uv run python run_agent.py --tools files --steer --task-id copy
 ```
 
 `--tools` chooses which tools the agent can use. Shell is the default; `files`
-selects the three file tools. Steering is off unless you add `--steer`.
+selects the three file tools, and `web` adds web search for the extra exercise,
+which needs internet access. Steering is off unless you add `--steer`.
 
 By default, each invocation creates a fresh task directory under
 `outputs/student/` and prints its path. Open the resulting files and `trace.json` to check the agent's
