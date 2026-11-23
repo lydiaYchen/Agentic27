@@ -69,7 +69,7 @@ This course will be primarily taught by [Prof. Lydia Y Chen](https://lydiaychen.
 
 
 - [Giulio](mailto:giulio.segalini@unine.ch) (UNINE PhD student)
-- [Abel](mailto:abele.malan@unine.ch) (UNINE PhD student)
+- [Abele](mailto:abele.malan@unine.ch) (UNINE PhD student)
 
 
 Lydia is the responsible instructor of this course and can be reached at **lydiaychen@ieee.org**.
