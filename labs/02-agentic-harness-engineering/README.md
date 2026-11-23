@@ -90,6 +90,26 @@ The `/v1/models` endpoint lists the available IDs. With Remote SSH, run the
 agent on the server too: `127.0.0.1` refers to the machine running the Python
 process.
 
+#### Optional: compare with a larger model
+
+The runner works with any OpenAI-compatible server that returns structured
+tool calls. If you have access to a GPU with about 30 GB free, you can serve a
+larger model with [vLLM](https://docs.vllm.ai/) and repeat a task with it:
+
+```sh
+vllm serve unsloth/Qwen3.8-27B-NVFP4 --served-model-name lab2-qwen \
+  --host 127.0.0.1 --port 8000 \
+  --enable-auto-tool-choice --tool-call-parser qwen3_coder \
+  --default-chat-template-kwargs '{"enable_thinking": false}' \
+  --max-model-len 16384
+uv run python run_agent.py --task-id copy \
+  --base-url http://127.0.0.1:8000/v1 --model lab2-qwen
+```
+
+The tool-call parser must match the model's output format; check the model
+card. Thinking is disabled so replies fit the runner's 512-token limit. Only
+the model changes: the loop, tools, and system instruction stay the same.
+
 ### 4. Work in the agent terminal
 
 In the second terminal, change from the repository root to the lab directory:
