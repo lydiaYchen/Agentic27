@@ -69,18 +69,55 @@ def run_shell(command, workspace, timeout=10, max_chars=4000):
     }
 
 
-def new_workspace(parent):
+PRACTICE_FILES = {
+    "sales.csv": "item,quantity,unit_price\napple,3,2\npear,2,4\napple,1,2\n",
+    "notes.txt": "The delivery code is CEDAR-42.\nUse sales.csv for the sales records.\n",
+}
+
+# Each pair gets the same instruction and a fresh copy of its input files.
+CHALLENGES = {
+    1: (
+        "Use read_file on releases.txt. Find the active release. "
+        "Use write_file to put only its pickup code in answer.txt.",
+        {"releases.txt": "Release 1: expired, pickup code OAK-19\n"
+                         "Release 2: active, pickup code PINE-73\n"
+                         "Release 3: pending, pickup code ELM-85\n"},
+    ),
+    2: (
+        "Use read_file to read rooms.csv. Discard rooms with fewer than 12 seats or available=no. "
+        "Use write_file to save only the cheapest remaining room name in answer.txt.",
+        {"rooms.csv": "name,seats,available,price\n"
+                      "Maple,10,yes,30\nBirch,20,yes,90\nAsh,16,no,40\nCedar,12,yes,65\n"},
+    ),
+    3: (
+        "Use read_file to open settings.txt. Use write_file to save the same settings "
+        "in answer.txt with port=8080. Keep the other lines unchanged and in order.",
+        {"settings.txt": "host=localhost\nport=8000\ntimeout=30\nretries=2\n"},
+    ),
+    4: (
+        "Use read_file twice, first on roster.txt and then on checkins.txt. "
+        "Find the names in the roster missing from checkins. Use write_file to put "
+        "only these names in answer.txt in alphabetical order, one per line.",
+        {"roster.txt": "Mia\nLeo\nZoe\nSam\nAva\nKai\n", "checkins.txt": "Kai\nMia\nSam\nMia\nLeo\n"},
+    ),
+    5: (
+        "Use read_file to open orders.csv and prices.csv. For each paid order multiply "
+        "quantity by unit price, then add these costs together. Use write_file to save "
+        "just the total number in answer.txt.",
+        {"orders.csv": "item,quantity,status\npen,3,paid\nbag,2,cancelled\nbook,2,paid\npen,1,paid\n",
+         "prices.csv": "item,unit_price\nbook,7\npen,2\nbag,9\n"},
+    ),
+}
+
+
+def new_workspace(parent, files=PRACTICE_FILES):
     """New fixtures for each run; never reset or overwrite a previous run."""
     import tempfile
     parent = Path(parent)
     parent.mkdir(parents=True, exist_ok=True)
     workspace = Path(tempfile.mkdtemp(prefix="task-", dir=parent))
-    (workspace / "sales.csv").write_text(
-        "item,quantity,unit_price\napple,3,2\npear,2,4\napple,1,2\n"
-    )
-    (workspace / "notes.txt").write_text(
-        "The delivery code is CEDAR-42.\nUse sales.csv for the sales records.\n"
-    )
+    for name, content in files.items():
+        (workspace / name).write_text(content, encoding="utf-8")
     return workspace
 
 

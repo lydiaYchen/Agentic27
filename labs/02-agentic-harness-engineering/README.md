@@ -134,6 +134,10 @@ uv run python run_agent.py --tools files --steer --task-id copy
 selects the three file tools, and `web` adds web search for the extra exercise,
 which needs internet access. Steering is off unless you add `--steer`.
 
+For **Whose agent is best?**, run `uv run python run_agent.py --challenge 1`
+after Exercise 6. Repeat with 2 through 5. The runner supplies fresh files,
+turns off steering and prints `answer.txt`. Check it against the notebook.
+
 By default, each invocation creates a fresh task directory under
 `outputs/student/` and prints its path. Open the resulting files and `trace.json` to check the agent's
 work, then write your findings in the notebook. `events.jsonl` records responses

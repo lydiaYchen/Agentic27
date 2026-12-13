@@ -159,3 +159,52 @@ def test_nonexistent_workspace_is_rejected_before_requests(runner, tmp_path):
         runner.main(["--workspace", str(tmp_path / "absent"), "--task", "List files"])
     assert error.value.code == 2
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("number,inputs,answer", [
+    (1, {"releases.txt"}, "PINE-73"),
+    (2, {"rooms.csv"}, "Cedar"),
+    (3, {"settings.txt"}, "host=localhost\nport=8080\ntimeout=30\nretries=2"),
+    (4, {"roster.txt", "checkins.txt"}, "Ava\nZoe"),
+    (5, {"orders.csv", "prices.csv"}, "22"),
+])
+def test_challenge(runner, monkeypatch, tmp_path, capsys, number, inputs, answer):
+    write = tool("write_file", {"path": "answer.txt", "content": answer})
+    requests = backend(runner, monkeypatch, [
+        ({"role": "assistant", "tool_calls": [write]}, "tool_calls"),
+        ({"role": "assistant", "content": "Done"}, "stop"),
+    ])
+    runner.main(["--challenge", str(number), "--output-dir", str(tmp_path)])
+    workspace, run = read_run(tmp_path)
+    assert {p.name for p in workspace.iterdir()} == inputs | {"trace.json", "events.jsonl", "answer.txt"}
+    for name in inputs:
+        assert (workspace / name).read_text() == runner.CHALLENGES[number][1][name]
+    assert run["config"]["tool_interface"] == "files"
+    assert run["config"]["steering"] is False
+    assert run["config"]["max_steps"] == 8
+    assert requests[0]["messages"][-1]["content"] == runner.CHALLENGES[number][0]
+    assert answer not in str(requests[0])
+    assert (workspace / "answer.txt").read_text() == answer
+    assert f"answer.txt: {answer}" in capsys.readouterr().out
+
+
+def test_challenge_retry_starts_fresh(runner, monkeypatch, tmp_path, capsys):
+    backend(runner, monkeypatch, [({"role": "assistant", "content": "Done"}, "stop")] * 2)
+    args = ["--challenge", "1", "--output-dir", str(tmp_path)]
+    runner.main(args)
+    original, _ = read_run(tmp_path)
+    (original / "answer.txt").write_text("previous")
+    capsys.readouterr()
+    runner.main(args)
+    retry, = set(tmp_path.iterdir()) - {original}
+    assert not (retry / "answer.txt").exists()
+    assert "answer.txt: (missing)" in capsys.readouterr().out
+    assert (original / "answer.txt").read_text() == "previous"
+
+
+@pytest.mark.parametrize("options", [["--steer"], ["--workspace", "."], ["--tools", "shell"]])
+def test_challenge_rejects_conflicts(runner, options, tmp_path):
+    with pytest.raises(SystemExit) as error:
+        runner.main(["--challenge", "1", "--output-dir", str(tmp_path), *options])
+    assert error.value.code == 2
+    assert list(tmp_path.iterdir()) == []

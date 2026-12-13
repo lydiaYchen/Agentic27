@@ -8,6 +8,10 @@ tool probabilities and tool order are optional. Three functions are in the noteb
 TODOs in [lab_support.py](lab_support.py). Building an agent loop is reserved
 for Lab 2.
 
+After Exercise 3, spend ten minutes in pairs on **Can you fool the model?**
+Agree on the expected call first. Bring your shortest clear counterexample
+to the class discussion.
+
 Local instructor files, when present, are `lab_solved.ipynb` and
 `lab_support_solved.py`. Git ignores these files; they are not part of the
 student checkout. The instructor notebook imports the solved helper and saves
