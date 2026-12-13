@@ -181,7 +181,7 @@ is present, add `--solution` to use it.
   response's calls. Inspect the output before increasing `max_tokens` in the
   runner.
 - If the context fills up, start a fresh task. This loop does not compress
-  history; context management belongs in Lab 3.
+  history. Lab 4 covers context engineering.
 - A `step_limit` result means the run exhausted its budget. Check how much of
   the task was completed rather than treating the stop as success.
 - Each shell call starts a fresh Bash process. If a later call needs a directory
@@ -190,12 +190,13 @@ is present, add `--solution` to use it.
 
 ## Checks and validation scope
 
-From the lab directory, run:
+Run the six core exercises' tests from the lab directory.
 
 ```sh
-uv run pytest tests
+uv run pytest tests --ignore=tests/test_web.py
 ```
 
+For the optional web exercise, run `uv run pytest tests/test_web.py`.
 The tests import your functions from `agent.py` and use scripted model responses
 and temporary task directories. They need neither an API server nor a model
 download. Unfinished exercises will fail with their `NotImplementedError`s;
@@ -212,5 +213,4 @@ stopping rules, file paths, cancellation, and custom workspaces. They do not mea
 use or verify server compatibility. Before teaching the lab, also complete the
 live smoke test and task runs.
 
-The notebook explains how the three courses linked in the root README and
-NTU's ML 2026 agent and harness lectures informed the exercises.
+The notebook links to the course materials on agent workflows, tool use and evaluation.
