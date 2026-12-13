@@ -4,23 +4,22 @@ Each lab has its own numbered directory:
 
 1. [Tool Use & Function Calling Benchmarking](01-tool-use-and-function-calling/)
 2. [Agentic Harness Engineering](02-agentic-harness-engineering/)
-3. [Context Engineering](03-context-engineering/)
-4. [Self-Correction Loops](04-self-correction-loops/)
-5. [Self-Improving Systems](05-self-improving-systems/)
-6. [Self-Evolving Architectures](06-self-evolving-architectures/)
+3. [KV Cache](03-kv-cache/lab.ipynb)
+4. [Context Engineering](04-context-engineering/)
+5. [Self-Correction Loops](05-self-correction-loops/)
+6. [Self-Improving Systems](06-self-improving-systems/)
+7. [Self-Evolving Architectures](07-self-evolving-architectures/)
 
-Labs 1 and 2 have Jupyter notebooks. In Lab 1, you run the exercises in the
-notebook. In Lab 2, the notebook is a guide and a place for observations: you
-write Python files and run the agent in a separate terminal. Lab 2 uses
-llama.app for local inference, starts with a shell tool, and adds file tools
-and user steering. Its setup guide is in the lab directory. Labs 3 to 6 are
-placeholders.
+Labs 1 and 3 run in Jupyter. In Lab 2, use the notebook as a guide and run
+the agent in a separate terminal. Lab 2 uses llama.app for local inference,
+starts with a shell tool, and adds file tools and user steering. Its setup
+guide is in the lab directory. Labs 4 to 7 are placeholders.
 
 All labs share the repository-level `pyproject.toml`, `uv.lock`, and `.venv`.
 
 ## VS Code notebooks
 
-The kernel instructions below apply to Lab 1. For Lab 2, open the notebook to
+The kernel instructions below apply to Labs 1 and 3. For Lab 2, open the notebook to
 read and write notes, then follow its terminal instructions.
 
 1. Open the **repository root folder** in VS Code.
