@@ -79,7 +79,7 @@ def main(argv=None):
     parser.add_argument("--one-step", action="store_true", help="Execute the first calls using Exercise 1")
     parser.add_argument("--solution", action="store_true", help="Use the local instructor implementation")
     parser.add_argument("--base-url", default="http://127.0.0.1:8080/v1")
-    parser.add_argument("--model", default="lab2-lfm")
+    parser.add_argument("--model", default="lab2-lfm3")
     parser.add_argument("--max-steps", type=int, default=8)
     parser.add_argument("--output-dir", type=Path, help="Parent directory for saved runs")
     parser.add_argument("--workspace", type=Path, help="Use an existing practice folder instead of the supplied files")

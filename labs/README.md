@@ -10,10 +10,19 @@ Each lab has its own numbered directory:
 6. [Self-Improving Systems](06-self-improving-systems/)
 7. [Self-Evolving Architectures](07-self-evolving-architectures/)
 
-Labs 1 and 3 run in Jupyter. In Lab 2, use the notebook as a guide and run
-the agent in a separate terminal. Lab 2 uses llama.app for local inference,
-starts with a shell tool, and adds file tools and user steering. Its setup
-guide is in the lab directory. Labs 4 to 7 are placeholders.
+Labs 1 and 3 run in Jupyter. In Lab 2 the notebook is only a guide: you
+write code in `agent.py` and run the agent in a terminal. Labs 4 to 7 are
+placeholders.
+
+Models:
+
+- **Lab 1** loads LFM3-1.7B with Transformers, so you can inspect the model's
+  token probabilities directly.
+- **Lab 2** uses a quantized (compressed) LFM3-1.7B served by the
+  [llama CLI](02-agentic-harness-engineering/README.md#2-install-using-llamaapp).
+  You start the server yourself.
+- **Lab 3** uses the much smaller SmolLM2-135M, so the KV cache experiments
+  run quickly on a CPU.
 
 All labs share the repository-level `pyproject.toml`, `uv.lock`, and `.venv`.
 
@@ -39,8 +48,8 @@ uv sync --frozen --python 3.12
    Python Environments** and select the repository's `.venv`.
    Its executable is `.venv/bin/python` on Linux/macOS or
    `.venv\Scripts\python.exe` on Windows.
-5. Run cells with **Shift+Enter**. Complete the exercise `TODO`s as you go;
-   their `NotImplementedError`s are intentional.
+5. Run cells with **Shift+Enter**. Exercise cells raise `NotImplementedError`
+   until you replace the `TODO` with your code. That error is expected.
 
 The workspace defaults to `.venv` and runs notebooks from the repository root.
 VS Code may remember a previously selected interpreter or notebook kernel;

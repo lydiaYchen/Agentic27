@@ -1,29 +1,35 @@
 # Lab 2: Build the agent loop
 
-Follow [lab.ipynb](lab.ipynb) as you build an agent that can act, read the result,
-and decide what to do next. Start with a shell tool, then add file tools and a
-way for the user to redirect the agent before it acts.
+In this lab you build an agent: a loop that runs the tool a model asks for,
+sends the result back, and repeats until the model gives a final answer. You
+start with a single shell tool, then add file tools and a way for the user to
+stop or redirect the agent before it acts.
 
-Write the six exercises in [agent.py](agent.py). Run the agent in a separate
-terminal and use the notebook to record your observations. Allow 3 to 4 hours
-plus installation. You should have completed Lab 1 and be comfortable with
-basic Python. You write one loop and extend it in place. The first complete
-agent run comes after Exercise 2; the later exercises add error observations,
-file tools, and steering.
+[lab.ipynb](lab.ipynb) is a step-by-step guide. You don't run its cells.
+You write the six exercises in [agent.py](agent.py), run the agent in a
+terminal, and use the notebook to read the instructions and take notes. Allow
+3 to 4 hours plus installation. You should have finished Lab 1 and be
+comfortable with basic Python.
 
-The supplied [lab_support.py](lab_support.py) handles shell I/O and creates the
-small task files. [run_agent.py](run_agent.py) connects your functions to the
-model and saves each run. Local instructor files, when present, are
-`agent_solved.py` and `lab_solved.ipynb`. Git ignores them, and instructor runs
-write to `outputs/instructor/`.
+You write one loop and keep extending it. The agent first runs end to end
+after Exercise 2. The later exercises report errors back to the model, add
+file tools and add steering.
+
+The supplied [lab_support.py](lab_support.py) runs shell commands and creates
+the small task files. [run_agent.py](run_agent.py) connects your functions to
+the model and saves each run. When present, the local instructor files are
+`agent_solved.py` and `lab_solved.ipynb`. The instructor notebook adds the
+solutions, common mistakes and hints after each exercise. Git ignores these
+files, and instructor runs write to `outputs/instructor/`.
 
 ## Terminal setup
 
-Use Linux, macOS, or WSL with Bash and the llama.app CLI. Run the server and
-agent on the same machine. Use the provided environment on a teaching server.
-On a personal machine, use a disposable VM or account without credentials or
-valuable files. A working directory and a system instruction do not restrict
-what Bash can access.
+You need Linux, macOS or WSL, with Bash and the llama.app CLI. Run the model
+server and the agent on the same machine. On a teaching server, use the
+provided environment. On a personal machine, use a disposable VM or account
+with no credentials or valuable files. The agent runs real Bash commands
+written by the model. Neither the starting folder nor the system prompt limits
+what those commands can reach.
 
 ### 1. Python environment
 
@@ -34,10 +40,10 @@ uv sync --frozen --python 3.12
 ```
 
 See the [shared setup guide](../README.md) if you need help with the environment.
-Stop the Lab 1 kernel to release its model memory. Lab 2's notebook is a reading
-and observation guide, so it does not need a running kernel. The `openai`
-package connects to the local OpenAI-compatible API; you do not need a paid key
-or an account with OpenAI.
+Stop the Lab 1 kernel to free its memory. Lab 2's notebook is only a guide, so
+it doesn't need a kernel. The agent talks to the local model server through
+the `openai` Python package, because llama.cpp offers the same API as OpenAI.
+You don't need an OpenAI account or key.
 
 ### 2. Install using llama.app
 
@@ -53,13 +59,14 @@ needed. On Windows, use WSL for the Bash exercises and install the CLI there.
 
 ### 3. Host the model
 
-In one terminal, start the server:
+Check `llama --version`. [LFM3 Q4_K_M](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF)
+requires llama.cpp build b11960 or newer. In one terminal, start the server.
 
 ```sh
 llama serve \
-  -hf LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M \
-  --alias lab2-lfm \
-  --jinja \
+  -hf LiquidAI/LFM3-1.7B-GGUF:Q4_K_M \
+  --alias lab2-lfm3 \
+  --jinja --reasoning off \
   --ctx-size 8192 \
   --host 127.0.0.1 \
   --port 8080
@@ -69,12 +76,13 @@ Leave this terminal open while you work. Press `Ctrl-c` when you are ready to
 stop the server. Llama.app's [server guide](https://llama.app/docs/serve)
 describes the CLI options.
 
-The first run downloads quantized weights separately from Lab 1's Transformers
-weights. The context and runtime need RAM in addition to the weights. Record
-the model name, quantization, and server version printed at startup. The
-`--jinja` flag enables tool support, and the notebook begins with a check that
-the server returns structured calls. We use LFM for continuity with Lab 1;
-you will measure how it performs on these tasks.
+The first run downloads about 1.1 GB of weights. This is a quantized
+(compressed) version of the model, separate from the Lab 1 download. Note the
+model, quantization and server version, in case you need to report a problem.
+`--jinja` makes the server use the model's own chat template, which is needed
+for tool calls. `--reasoning off` turns off thinking mode so replies fit the
+runner's 512-token limit. A long reply can still be cut off. Add
+`--gpu-layers 0` to run on the CPU only.
 
 Once the model has loaded, check it from a second terminal:
 
@@ -143,10 +151,11 @@ By default, each invocation creates a fresh task directory under
 work, then write your findings in the notebook. `events.jsonl` records responses
 and tool results as they arrive, so it remains useful if a run raises an error.
 
-Add `--steer` to pause before actions with either tool set. Enter corrections in
-the terminal. Press Enter to allow the pending calls, type a correction to cancel them and redirect the model, or type
-`/stop` to end the run. This checkpoint happens before execution; it cannot
-interrupt a command that is already running or undo earlier changes.
+Add `--steer` to pause before each batch of tool calls, with either tool set.
+At the pause, press Enter to allow the calls, type a correction to cancel them
+and redirect the model, or type `/stop` to end the run. The pause happens
+before the calls run. It can't interrupt a command that is already running or
+undo earlier changes.
 
 Use `--task "your instruction"` to try your own task on the supplied files.
 To try files from your own PC, first create a practice folder and put copies
@@ -209,7 +218,7 @@ uv run pytest tests --solution
 ```
 
 These checks cover message ordering, call IDs, execution, error feedback,
-stopping rules, file paths, cancellation, and custom workspaces. They do not measure LFM's tool
+stopping rules, file paths, cancellation, and custom workspaces. They do not measure LFM3's tool
 use or verify server compatibility. Before teaching the lab, also complete the
 live smoke test and task runs.
 

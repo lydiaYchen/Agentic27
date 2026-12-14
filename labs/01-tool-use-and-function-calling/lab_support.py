@@ -1,10 +1,10 @@
 """Student helper for Lab 1. Complete the two TODOs in _parse_call."""
 
-import ast
 import hashlib
 import json
 from pathlib import Path
 import random
+import re
 from urllib.request import urlopen
 
 
@@ -13,87 +13,66 @@ BFCL_BASE = (
     "https://raw.githubusercontent.com/ShishirPatil/gorilla/"
     f"{BFCL_REVISION}/berkeley-function-call-leaderboard/bfcl_eval/data"
 )
-CALL_START = "<|tool_call_start|>"
-CALL_END = "<|tool_call_end|>"
+CALL_START = "<tool_call>"
+CALL_END = "</tool_call>"
+_FUNCTION = re.compile(r"\s*<function=([\w.-]+)>(.*?)</function>\s*", re.DOTALL)
+_PARAMETER = re.compile(r"\s*<parameter=([\w.-]+)>(.*?)</parameter>", re.DOTALL)
 
 
-def _function_name(node):
-    """Read a simple or dotted name without importing or executing anything."""
-    parts = []
-    while isinstance(node, ast.Attribute):
-        parts.insert(0, node.attr)
-        node = node.value
-    if not isinstance(node, ast.Name):
-        raise ValueError("Unsupported function name")
-    parts.insert(0, node.id)
-    return ".".join(parts)
+def _decode_value(text, schema):
+    """LFM3 writes strings without quotes and other values as JSON."""
+    # Remove the template's framing newlines, retaining spaces in string values.
+    text = text.removeprefix("\n").removesuffix("\n")
+    if schema.get("type") == "string":
+        return text
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        # Plain text remains text. The schema validator checks its type later.
+        return text
+    json.dumps(value, allow_nan=False)
+    return value
 
 
-def _check_json_value(value):
-    """Reject literals that cannot represent JSON arguments (e.g. sets)."""
-    if value is None or type(value) in (str, int, float, bool):
-        return
-    if isinstance(value, list):
-        for item in value:
-            _check_json_value(item)
-        return
-    if isinstance(value, dict) and all(isinstance(key, str) for key in value):
-        for item in value.values():
-            _check_json_value(item)
-        return
-    raise ValueError("Arguments must contain JSON-compatible values")
+def _parse_call(body, schemas):
+    """Exercise 2. Convert one tagged function into a name and arguments."""
+    function = _FUNCTION.fullmatch(body)
+    if not function:
+        raise ValueError("Expected one complete function")
+    # TODO 1: extract the name and parameter block from function.groups().
+    raise NotImplementedError("Exercise 2: extract the function name and body")
 
-
-def _parse_call(node):
-    """Exercise 2: turn one AST call into {"name": str, "arguments": dict}.
-
-    Accept named arguments with literal, JSON-compatible values only.
-    Raise ValueError for unsupported expressions. Never execute the call.
-    """
-    if not isinstance(node, ast.Call):
-        raise ValueError("Expected a function call")
-    if node.args:
-        raise ValueError("Only named arguments are supported")
-
-    # TODO 1: set name using _function_name(node.func).
-    raise NotImplementedError("Exercise 2: extract the function name")
-
+    properties = schemas.get(name, {})
     arguments = {}
-    for kw in node.keywords:
-        if kw.arg is None:
-            raise ValueError("Keyword unpacking is not supported")
-        if kw.arg in arguments:
-            raise ValueError("Duplicate argument name")
-        # TODO 2: store ast.literal_eval(kw.value) under the key kw.arg.
-        raise NotImplementedError("Exercise 2: extract the keyword arguments")
-
-    # Supplied checks: keep these after constructing name and arguments.
-    _check_json_value(arguments)
-    json.dumps(arguments, allow_nan=False)
+    position = 0
+    while parameters[position:].strip():
+        match = _PARAMETER.match(parameters, position)
+        if not match:
+            raise ValueError("Expected a complete parameter")
+        key, text = match.groups()
+        if key in arguments:
+            raise ValueError("Duplicate parameter")
+        if re.search(r"</?(?:function|parameter)(?:=|>)", text):
+            raise ValueError("Unexpected nested tag")
+        # TODO 2: decode text with _decode_value and store it under key.
+        raise NotImplementedError("Exercise 2: extract the parameter value")
+        position = match.end()
     return {"name": name, "arguments": arguments}
 
 
-def parse_tool_calls(text):
-    """Read LFM's marked Python call list into name/arguments dictionaries.
-
-    No markers means no *protocol-recognized* call. Unmarked Python-looking
-    text is just text. Malformed marked output raises ValueError.
-    """
-    if CALL_START not in text and CALL_END not in text:
-        return []
-    if text.count(CALL_START) != 1 or text.count(CALL_END) != 1:
-        raise ValueError("Expected one complete tool-call block")
-    start = text.index(CALL_START) + len(CALL_START)
-    end = text.index(CALL_END)
-    if end < start:
-        raise ValueError("Tool-call markers are reversed")
-    try:
-        tree = ast.parse(text[start:end].strip(), mode="eval").body
-        if not isinstance(tree, ast.List):
-            raise ValueError("Expected a list of calls")
-        return [_parse_call(node) for node in tree.elts]
-    except (SyntaxError, TypeError, ValueError) as exc:
-        raise ValueError(f"Cannot parse tool call: {exc}") from exc
+def parse_tool_calls(text, tools=()):
+    """Read one LFM3 block per call in order. Never execute model output."""
+    schemas = {tool["name"]: tool["parameters"].get("properties", {}) for tool in tools}
+    calls = []
+    parts = text.split(CALL_START)
+    if CALL_END in parts[0]:
+        raise ValueError("Unexpected closing tool tag")
+    for part in parts[1:]:
+        if part.count(CALL_END) != 1:
+            raise ValueError("Expected one complete tool-call block")
+        body, _ = part.split(CALL_END)
+        calls.append(_parse_call(body, schemas))
+    return calls
 
 
 def normalize_schema(schema):

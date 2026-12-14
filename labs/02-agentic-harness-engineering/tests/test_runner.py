@@ -33,11 +33,11 @@ def backend(runner, monkeypatch, replies):
     def respond(request):
         if request.url.path.endswith("/models"):
             return httpx.Response(200, json={"object": "list", "data": [
-                {"id": "lab2-lfm", "object": "model", "created": 0, "owned_by": "local"}]})
+                {"id": "lab2-lfm3", "object": "model", "created": 0, "owned_by": "local"}]})
         requests.append(json.loads(request.content))
         message, reason = next(replies)
         return httpx.Response(200, json={
-            "id": "scripted", "object": "chat.completion", "created": 0, "model": "lab2-lfm",
+            "id": "scripted", "object": "chat.completion", "created": 0, "model": "lab2-lfm3",
             "choices": [{"index": 0, "message": message, "finish_reason": reason}]})
     def client(**kwargs):
         return OpenAI(**kwargs, http_client=httpx.Client(transport=httpx.MockTransport(respond)))
@@ -62,6 +62,7 @@ def test_runner_tools(runner, monkeypatch, tmp_path, tools, name, args):
     assert runner.main(["--tools", tools, "--task-id", "find", "--output-dir", str(tmp_path)]) == 0
     workspace, run = read_run(tmp_path)
     assert run["status"] == "finished" and run["answer"] == "CEDAR-42"
+    assert requests[0]["model"] == "lab2-lfm3"
     assert "CEDAR-42" in requests[1]["messages"][-1]["content"]
     names = [t["function"]["name"] for t in requests[0]["tools"]]
     assert names == (["shell"] if tools == "shell" else ["list_files", "read_file", "write_file"])
