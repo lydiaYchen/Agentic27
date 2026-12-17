@@ -35,7 +35,7 @@ def race(prompts, generate, serve):
             raise ValueError("Return a dictionary with one output for each of A, B, C, D and E.")
         for key, ids in outputs.items():
             if not isinstance(ids, torch.Tensor) or ids.shape != (1, n_new) or ids.dtype != torch.long:
-                raise ValueError(f"{key}: expected a [1, {n_new}] tensor of token IDs (torch.long).")
+                raise ValueError(f"{key}: expected a 1 × {n_new} tensor of token IDs (torch.long).")
             if not torch.equal(ids, expected[key]):
                 index = (ids != expected[key]).nonzero()[0, 1].item()
                 raise ValueError(f"{key}: first mismatch at generated token {index + 1}.")

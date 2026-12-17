@@ -9,8 +9,8 @@ decide how many requests fit in a fixed memory budget and check your
 prediction against the actual tensors.
 
 There are four exercises, all in the notebook. Allow about two hours,
-including 15–20 minutes for the **five-prompt race**. Each pair tries to
-serve five requests faster by reusing work when two prompts start with
+including 15–20 minutes for the **five-prompt race**. Try to serve five
+requests faster by reusing work when two prompts start with
 the same text. Compare your time with the time it takes to serve each
 request with a fresh cache on the same CPU. All 80 generated tokens (16 per request) must match.
 
