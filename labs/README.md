@@ -17,7 +17,8 @@ design plan. Labs 6 and 7 are placeholders.
 Models:
 
 - **Lab 1** loads LFM3-1.7B with Transformers, so you can inspect the model's
-  token probabilities directly.
+  token probabilities directly. [AgentDojo](https://agentdojo.spylab.ai/)
+  supplies a simulated calendar for the final exercise.
 - **Labs 2 and 4** use a quantized (compressed) LFM3-1.7B served by the
   [llama CLI](02-agentic-harness-engineering/README.md#2-install-using-llamaapp).
   In Lab 2 you start the server yourself. The Lab 4 notebook starts its own

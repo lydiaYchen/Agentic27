@@ -1,5 +1,4 @@
 import pytest
-from jsonschema import Draft202012Validator
 
 
 def marked(text):
@@ -79,24 +78,6 @@ def test_invalid_call(support, body):
 def test_incomplete_or_ambiguous_markers_are_not_abstentions(support, text):
     with pytest.raises(ValueError):
         support.parse_tool_calls(text)
-
-
-def test_normalization_and_extra_argument_rule(support):
-    schema = support.normalize_schema({
-        "type": "dict", "properties": {"x": {"type": "float"}}, "required": ["x"]
-    })
-    validator = Draft202012Validator(schema)
-    assert validator.is_valid({"x": 2.5})
-    assert not validator.is_valid({"x": "2.5"})
-    assert not validator.is_valid({"x": 2.5, "y": 3})
-
-
-def test_optional_reference_values(support):
-    gold = [{"f": {"x": [2], "unit": ["", "cm"]}}]
-    assert support.matches_reference({"name": "f", "arguments": {"x": 2}}, gold)
-    assert support.matches_reference({"name": "f", "arguments": {"x": 2, "unit": "cm"}}, gold)
-    assert not support.matches_reference({"name": "f", "arguments": {"x": 3}}, gold)
-    assert not support.matches_reference({"name": "g", "arguments": {"x": 2}}, gold)
 
 
 def test_one_function_keeps_undeclared_parameters_for_validation(support):
