@@ -1,19 +1,20 @@
-# Lab 2: Build the agent loop
+# Lab 2 · Build an agent loop
 
-In this lab you build an agent: a loop that runs the tool a model asks for,
-sends the result back, and repeats until the model gives a final answer. You
-start with a single shell tool, then add file tools and a way for the user to
-stop or redirect the agent before it acts.
+Open [lab.ipynb](lab.ipynb). In Lab 1 the model could ask to run a tool.
+Here you'll write the program that runs it and sends the result back.
+Your first task is to help the model find a delivery code in one file,
+copy it to another and check that the copy is right.
 
-[lab.ipynb](lab.ipynb) is a step-by-step guide. You don't run its cells.
-You write the six exercises in [agent.py](agent.py), run the agent in a
-terminal, and use the notebook to read the instructions and take notes. Allow
-3 to 4 hours plus installation. You should have finished Lab 1 and be
-comfortable with basic Python.
+Read the notebook as a guide. Write your code in [agent.py](agent.py)
+and run the commands and tests in a terminal. Allow 3–4 hours after
+setup. You'll need basic Python and the tool calls you saw in Lab 1.
 
-You write one loop and keep extending it. The agent first runs end to end
-after Exercise 2. The later exercises report errors back to the model, add
-file tools and add steering.
+There are six exercises. By the end of Exercise 2 you'll have a working
+loop. You'll decide when to stop, how to handle several calls in one reply
+and how to count requests. Then you'll report errors to the model, compare the
+shell with three file tools and let a user redirect the agent before it
+acts. In the pair challenge you'll see how many of five tasks the agent
+can solve on its own.
 
 The supplied [lab_support.py](lab_support.py) runs shell commands and creates
 the small task files. [run_agent.py](run_agent.py) connects your functions to
@@ -138,7 +139,7 @@ uv run python run_agent.py --tools files --task-id copy
 uv run python run_agent.py --tools files --steer --task-id copy
 ```
 
-`--tools` chooses which tools the agent can use. Shell is the default; `files`
+`--tools` chooses which tools the agent can use. Shell is the default. `files`
 selects the three file tools, and `web` adds web search for the extra exercise,
 which needs internet access. Steering is off unless you add `--steer`.
 
@@ -147,8 +148,9 @@ after Exercise 6. Repeat with 2 through 5. The runner supplies fresh files,
 turns off steering and prints `answer.txt`. Check it against the notebook.
 
 By default, each invocation creates a fresh task directory under
-`outputs/student/` and prints its path. Open the resulting files and `trace.json` to check the agent's
-work, then write your findings in the notebook. `events.jsonl` records responses
+`outputs/student/` and prints its path. Open the resulting files and
+`trace.json` to check the agent's work, then write your findings in the
+notebook. `events.jsonl` records responses
 and tool results as they arrive, so it remains useful if a run raises an error.
 
 Add `--steer` to pause before each batch of tool calls, with either tool set.
@@ -167,7 +169,7 @@ uv run python run_agent.py --workspace "$HOME/agent-practice" --steer --task "Li
 
 The folder must already exist. The runner does not add the lab's task files
 there, and saves the conversation separately under `outputs/student/`. A
-workspace sets the starting directory; it does not restrict shell access.
+workspace sets the starting directory. Bash can still access files outside it.
 The notebook suggests tasks for notes, duplicate files, filenames, and CSVs.
 Choose one and decide how you will check the result before running it.
 
@@ -181,8 +183,8 @@ is present, add `--solution` to use it.
 - If you receive plain text instead of `tool_calls`, check `--jinja`, the
   selected chat format, and the llama.cpp version. Keep the original response.
   The model can also choose not to call a tool, so retry the explicit `pwd`
-  smoke test. Do not execute prose or code blocks, or add the Lab 1 parser;
-  this lab relies on the server to return structured calls.
+  smoke test. Do not execute prose or code blocks, or add the Lab 1 parser.
+  This lab relies on the server to return structured calls.
 - For template or parser errors, save the server logs and model/version details
   and check them with the instructor before running live tasks. You can still
   use the scripted tests without a server.
@@ -197,7 +199,7 @@ is present, add `--solution` to use it.
   change or variable from an earlier call, combine the commands in one call or
   refer to files by relative paths.
 
-## Checks and validation scope
+## Run the tests
 
 Run the six core exercises' tests from the lab directory.
 
@@ -208,8 +210,8 @@ uv run pytest tests --ignore=tests/test_web.py
 For the optional web exercise, run `uv run pytest tests/test_web.py`.
 The tests import your functions from `agent.py` and use scripted model responses
 and temporary task directories. They need neither an API server nor a model
-download. Unfinished exercises will fail with their `NotImplementedError`s;
-the notebook gives narrower test commands to use as you work.
+download. Unfinished exercises will fail with their `NotImplementedError`s.
+The notebook gives narrower test commands to use as you work.
 
 If you have the local instructor files, check them with:
 

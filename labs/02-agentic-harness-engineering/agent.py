@@ -16,8 +16,7 @@ def execute_call(call, workspace):
     raise NotImplementedError("Exercise 1")
 
 
-# Exercise 2: fill the two gaps in this loop.
-# Exercise 6: add steering at the marked point. Keep using this same loop.
+# Exercise 2: write the request loop. Extend this loop in Exercise 6.
 def agent_loop(task, ask_fn, execute_fn, workspace, max_steps=8, steer_fn=None):
     messages = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": task}]
@@ -27,30 +26,13 @@ def agent_loop(task, ask_fn, execute_fn, workspace, max_steps=8, steer_fn=None):
         return {"status": status, "answer": answer,
                 "messages": messages, "model_calls": count}
 
-    # Supplied: cap requests and never execute a truncated response.
-    for step in range(max_steps):
-        message, finish_reason = ask_fn(messages)
-        messages.append(message)
-        if finish_reason == "length":
-            return result("truncated", step + 1)
-        calls = message.get("tool_calls") or []
-        if not calls:
-            if finish_reason != "stop":
-                return result("unexpected_finish", step + 1)
-            # Exercise 2a: return the answer with result("finished", ...).
-            raise NotImplementedError("Exercise 2a")
+    # Leave this guard in place until you implement steering in Exercise 6.
+    if steer_fn is not None:
+        raise NotImplementedError("Exercise 6: review a batch before execution")
 
-        # Nothing to do here until Exercise 6: steer_fn is None by default.
-        if steer_fn is not None:
-            direction = steer_fn(message).strip()
-            if direction:
-                # Exercise 6: cancel_calls(messages, calls, reason), then stop or redirect.
-                raise NotImplementedError("Exercise 6")
-
-        for call in calls:
-            # Exercise 2b: execute_fn(call, workspace), then append its tool result.
-            raise NotImplementedError("Exercise 2b")
-    return result("step_limit", max_steps)
+    # Exercise 2: ask_fn(messages) returns (message, finish_reason).
+    # Never execute a truncated reply. Test the loop before running live tasks.
+    raise NotImplementedError("Exercise 2: run the agent loop")
 
 
 # Exercise 3: wrap the existing call with error feedback.

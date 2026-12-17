@@ -1,4 +1,4 @@
-"""Student helper for Lab 1. Complete the two TODOs in _parse_call."""
+"""Student helper for Lab 1. Complete _parse_call and parse_tool_calls."""
 
 import hashlib
 import json
@@ -19,60 +19,43 @@ _FUNCTION = re.compile(r"\s*<function=([\w.-]+)>(.*?)</function>\s*", re.DOTALL)
 _PARAMETER = re.compile(r"\s*<parameter=([\w.-]+)>(.*?)</parameter>", re.DOTALL)
 
 
-def _decode_value(text, schema):
-    """LFM3 writes strings without quotes and other values as JSON."""
-    # Remove the template's framing newlines, retaining spaces in string values.
-    text = text.removeprefix("\n").removesuffix("\n")
-    if schema.get("type") == "string":
-        return text
+def _parameters(block):
+    """Yield (name, text) pairs in order, including repeated names."""
+    position = 0
+    while block[position:].strip():
+        match = _PARAMETER.match(block, position)
+        if not match:
+            raise ValueError("Expected a complete parameter")
+        key, text = match.groups()
+        if re.search(r"</?(?:function|parameter)(?:=|>)", text):
+            raise ValueError("Unexpected nested tag")
+        # Remove only the template's newlines. Spaces can be part of the value.
+        yield key, text.removeprefix("\n").removesuffix("\n")
+        position = match.end()
+
+
+def _json_or_text(text):
+    """Decode JSON when possible. Leave other text for later schema checks."""
     try:
         value = json.loads(text)
     except json.JSONDecodeError:
-        # Plain text remains text. The schema validator checks its type later.
         return text
-    json.dumps(value, allow_nan=False)
+    json.dumps(value, allow_nan=False)  # Reject non-finite numbers.
     return value
 
 
 def _parse_call(body, schemas):
-    """Exercise 2. Convert one tagged function into a name and arguments."""
-    function = _FUNCTION.fullmatch(body)
-    if not function:
-        raise ValueError("Expected one complete function")
-    # TODO 1: extract the name and parameter block from function.groups().
-    raise NotImplementedError("Exercise 2: extract the function name and body")
-
-    properties = schemas.get(name, {})
-    arguments = {}
-    position = 0
-    while parameters[position:].strip():
-        match = _PARAMETER.match(parameters, position)
-        if not match:
-            raise ValueError("Expected a complete parameter")
-        key, text = match.groups()
-        if key in arguments:
-            raise ValueError("Duplicate parameter")
-        if re.search(r"</?(?:function|parameter)(?:=|>)", text):
-            raise ValueError("Unexpected nested tag")
-        # TODO 2: decode text with _decode_value and store it under key.
-        raise NotImplementedError("Exercise 2: extract the parameter value")
-        position = match.end()
-    return {"name": name, "arguments": arguments}
+    """Exercise 2a. Parse one function inside an outer tool-call block."""
+    # _FUNCTION.fullmatch(body) matches a whole function. Its two groups
+    # are the name and the block to pass to _parameters.
+    raise NotImplementedError("Exercise 2a: parse a function and its arguments")
 
 
 def parse_tool_calls(text, tools=()):
-    """Read one LFM3 block per call in order. Never execute model output."""
+    """Exercise 2b. Return all calls in order or raise ValueError on a broken reply."""
     schemas = {tool["name"]: tool["parameters"].get("properties", {}) for tool in tools}
-    calls = []
-    parts = text.split(CALL_START)
-    if CALL_END in parts[0]:
-        raise ValueError("Unexpected closing tool tag")
-    for part in parts[1:]:
-        if part.count(CALL_END) != 1:
-            raise ValueError("Expected one complete tool-call block")
-        body, _ = part.split(CALL_END)
-        calls.append(_parse_call(body, schemas))
-    return calls
+    # CALL_START and CALL_END are the outer markers. Treat model output as data.
+    raise NotImplementedError("Exercise 2b: read a complete reply")
 
 
 def normalize_schema(schema):

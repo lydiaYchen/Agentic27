@@ -152,3 +152,25 @@ def test_steering_still_consumes_step_budget(exercises, tmp_path):
     assert result["status"] == "step_limit" and result["model_calls"] == 2
     assert result["answer"] is None
     assert len([m for m in result["messages"] if m["role"] == "tool"]) == 2
+
+
+def test_steering_reviews_once_per_batch_and_strips_whitespace(exercises, tmp_path):
+    first = proposed(call("list_files", {}, "a"), call("list_files", {}, "b"))
+    second = proposed(call("list_files", {}, "c"))
+    replies = iter([first, second])
+    inputs = iter(["  ", " /stop  "])
+    history = []
+
+    def review(message):
+        history.append(("review", message))
+        return next(inputs)
+
+    def run(request, workspace):
+        history.append(("execute", request["id"]))
+        return {"ok": True}
+
+    result = exercises["agent_loop"](
+        "test", lambda _: next(replies), run, tmp_path, steer_fn=review,
+    )
+    assert history == [("review", first[0]), ("execute", "a"), ("execute", "b"), ("review", second[0])]
+    assert result["status"] == "stopped_by_user" and result["model_calls"] == 2

@@ -5,22 +5,23 @@ Each lab has its own numbered directory:
 1. [Tool Use & Function Calling Benchmarking](01-tool-use-and-function-calling/)
 2. [Agentic Harness Engineering](02-agentic-harness-engineering/)
 3. [KV Cache](03-kv-cache/lab.ipynb)
-4. [Context Engineering](04-context-engineering/)
+4. [Context Engineering](04-context-engineering/lab.ipynb)
 5. [Self-Correction Loops](05-self-correction-loops/)
 6. [Self-Improving Systems](06-self-improving-systems/)
 7. [Self-Evolving Architectures](07-self-evolving-architectures/)
 
-Labs 1 and 3 run in Jupyter. In Lab 2 the notebook is only a guide: you
-write code in `agent.py` and run the agent in a terminal. Labs 4 to 7 are
-placeholders.
+Labs 1, 3 and 4 run in Jupyter. In Lab 2 the notebook is only a guide: you
+write code in `agent.py` and run the agent in a terminal. Lab 5 has a
+design plan. Labs 6 and 7 are placeholders.
 
 Models:
 
 - **Lab 1** loads LFM3-1.7B with Transformers, so you can inspect the model's
   token probabilities directly.
-- **Lab 2** uses a quantized (compressed) LFM3-1.7B served by the
+- **Labs 2 and 4** use a quantized (compressed) LFM3-1.7B served by the
   [llama CLI](02-agentic-harness-engineering/README.md#2-install-using-llamaapp).
-  You start the server yourself.
+  In Lab 2 you start the server yourself. The Lab 4 notebook starts its own
+  server on the CPU and downloads its own copy of the weights.
 - **Lab 3** uses the much smaller SmolLM2-135M, so the KV cache experiments
   run quickly on a CPU.
 
@@ -28,7 +29,7 @@ All labs share the repository-level `pyproject.toml`, `uv.lock`, and `.venv`.
 
 ## VS Code notebooks
 
-The kernel instructions below apply to Labs 1 and 3. For Lab 2, open the notebook to
+The kernel instructions below apply to Labs 1, 3 and 4. For Lab 2, open the notebook to
 read and write notes, then follow its terminal instructions.
 
 1. Open the **repository root folder** in VS Code.

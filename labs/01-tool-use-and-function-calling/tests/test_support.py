@@ -97,3 +97,31 @@ def test_optional_reference_values(support):
     assert support.matches_reference({"name": "f", "arguments": {"x": 2, "unit": "cm"}}, gold)
     assert not support.matches_reference({"name": "f", "arguments": {"x": 3}}, gold)
     assert not support.matches_reference({"name": "g", "arguments": {"x": 2}}, gold)
+
+
+def test_one_function_keeps_undeclared_parameters_for_validation(support):
+    schemas = {"route": {"station": {"type": "string"}}}
+    body = ("<function=route><parameter=station>123</parameter>"
+            "<parameter=extra>123</parameter></function>")
+    assert support._parse_call(body, schemas) == {
+        "name": "route", "arguments": {"station": "123", "extra": 123},
+    }
+    with pytest.raises(ValueError):
+        support._parse_call(body.replace("extra", "station"), schemas)
+
+
+def test_types_belong_to_the_function_and_prose_is_ignored(support):
+    tools = [{"name": "lookup", "parameters": {"properties": {"id": {"type": "string"}}}}]
+    lookup = marked("<function=lookup><parameter=id>123</parameter></function>")
+    other = lookup.replace("lookup", "other")
+    assert support.parse_tool_calls("First " + lookup + " then " + other, tools) == [
+        {"name": "lookup", "arguments": {"id": "123"}},
+        {"name": "other", "arguments": {"id": 123}},
+    ]
+
+
+def test_partial_success_does_not_hide_a_malformed_second_call(support):
+    clock = marked("<function=clock.now></function>")
+    for broken in [clock.removesuffix("</tool_call>"), marked("oops"), clock + "</tool_call>"]:
+        with pytest.raises(ValueError):
+            support.parse_tool_calls(clock + " then " + broken)

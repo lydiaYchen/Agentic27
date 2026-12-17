@@ -106,3 +106,51 @@ def test_api_error_is_not_retried(exercises, tmp_path):
     with pytest.raises(ConnectionError):
         exercises["agent_loop"]("test", fail, None, tmp_path)
     assert len(requests) == 1
+
+
+def test_agent_loop_last_request_can_answer_with_no_call_field(exercises, tmp_path):
+    replies = iter([
+        (assistant(call(id="first"), call(id="second"), content="Checking"), "tool_calls"),
+        ({"role": "assistant", "content": "done"}, "stop"),
+    ])
+    seen = []
+    result = exercises["agent_loop"](
+        "look twice", lambda _: next(replies),
+        lambda c, w: seen.append(c["id"]) or {"ok": True}, tmp_path, max_steps=2,
+    )
+    assert seen == ["first", "second"]
+    assert (result["status"], result["model_calls"], result["answer"]) == ("finished", 2, "done")
+    assert [m["role"] for m in result["messages"]] == [
+        "system", "user", "assistant", "tool", "tool", "assistant"
+    ]
+
+
+def test_step_limit_after_two_calls_in_one_reply(exercises, tmp_path):
+    message = assistant(call(id="one"), call(id="two"))
+    result = exercises["agent_loop"](
+        "test", lambda _: (message, "tool_calls"), lambda c, w: {"id": c["id"]},
+        tmp_path, max_steps=1,
+    )
+    assert result["status"] == "step_limit" and result["model_calls"] == 1
+    assert [m["tool_call_id"] for m in result["messages"] if m["role"] == "tool"] == ["one", "two"]
+
+
+def test_agent_loop_saves_truncated_reply_without_acting(exercises, tmp_path):
+    final = assistant(call(id="never"))
+    replies = iter([(assistant(call(id="first")), "tool_calls"), (final, "length")])
+    seen = []
+    result = exercises["agent_loop"](
+        "test", lambda _: next(replies),
+        lambda c, w: seen.append(c["id"]) or {"ok": True}, tmp_path,
+    )
+    assert result["messages"][-1] == final and result["answer"] is None
+    assert result["status"] == "truncated" and result["model_calls"] == 2
+    assert seen == ["first"]
+
+
+def test_agent_loop_empty_final_content(exercises, tmp_path):
+    final = {"role": "assistant", "content": None, "tool_calls": None}
+    result = exercises["agent_loop"](
+        "test", lambda _: (final, "stop"), lambda *_: pytest.fail("Unexpected call"), tmp_path,
+    )
+    assert result["answer"] == "" and result["status"] == "finished"

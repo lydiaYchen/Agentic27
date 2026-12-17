@@ -6,11 +6,12 @@ tool descriptions into a single prompt, how the model writes a call, how we
 parse and check that call, and how to score a model on a small sample from
 the Berkeley Function Calling Leaderboard (BFCL).
 
-There are four exercises. Three are in the notebook. The fourth, the parser,
-is in [lab_support.py](lab_support.py). The notebook supplies the code for
-exploring and plotting results. The experiments on tool probabilities and
-tool order are optional. Running the tools and sending results back to the
-model is left for Lab 2.
+There are four exercises. Start with a short warm-up on next-token
+probabilities. In Exercise 2 you'll write a parser in [lab_support.py](lab_support.py).
+Back in the notebook, you'll check the arguments against a schema and
+write the scorer for all 24 benchmark requests. The notebook supplies
+the model calls and plots. The experiments on tool probabilities and
+tool order are optional. Running the tools is left for Lab 2.
 
 After Exercise 3, pairs spend ten minutes on **Can you fool the model?** They
 write short requests and predict the right call, or explain why no tool is
@@ -51,20 +52,21 @@ public leaderboard. Git ignores the downloads and generated outputs.
 
 ## The parser exercise
 
-For Exercise 2, complete `_parse_call` in `lab_support.py`. The supplied code
-finds LFM3's tagged call blocks and converts each value to the type given in
-the tool schema. Students extract the function name and collect its
-parameters. After saving the file, run the notebook's parser-check cell. It
-reloads the helper without reloading the model. To run the full helper tests,
-use this command from the repository root:
+First implement `_parse_call` to turn one function into a dictionary. Then
+implement `parse_tool_calls` to read a whole reply. How should you handle
+two calls in the same reply? What if the second one is incomplete?
+
+The notebook has a check after each part. Save `lab_support.py` before
+running the check. It reloads the helper without reloading the model.
+You can also run the helper tests offline from the repository root.
 
 ```sh
 uv run pytest labs/01-tool-use-and-function-calling/tests
 ```
 
-The parser tests fail until both TODOs are done. They cover multiple calls,
-dotted function names, nested JSON, string parameters and malformed tags, and
-they run offline without the model.
+The first check works as soon as Exercise 2a is complete. The full suite
+needs both parts. It covers multiple calls, dotted names, nested JSON,
+string parameters and malformed tags.
 
 ## Instructor files
 
