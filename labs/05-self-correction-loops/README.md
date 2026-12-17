@@ -133,17 +133,18 @@ model's weights is a possible follow-up after the Distributed SGD lecture.
 
 ## Pair challenge · When should you stop?
 
-Work in pairs. Try one idea each on the practice drafts and agree on a
-stopping rule. Predict how many mistakes you'll fix and how many correct
-answers you'll lose. Keep the rule fixed for the challenge.
+Work in pairs. Find a practice draft that improved after a revision and
+one that got worse. Could you have told them apart before seeing the
+revisions? Use the evidence available at that point to choose a stopping
+rule. Keep it fixed for the challenge.
 
 Everyone gets the same unseen tasks, the same first draft per task and
 the same token allowance. You can use the checker from Exercise 2. Count
 the first draft and any feedback against your allowance.
 
-How many final answers were correct? Who improved overall? Who lost a
-correct answer? We'll take a show of hands and ask one pair to show a
-revision that surprised them. The challenge is ungraded.
+Count the mistakes you fixed and the correct answers you lost. Did the
+extra calls improve the final score? Pick one decision where a different
+stopping rule might have helped. The challenge is ungraded.
 
 ## References
 

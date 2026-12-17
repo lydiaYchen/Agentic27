@@ -59,8 +59,8 @@ Everyone gets the same three new issues and three fresh reviews. Write one
 note per review. You can add up to 360 characters of memory to each session,
 including anything you recall. Shorten the log at least once before reading
 the source. Each passing test earns one point, up to nine across the three
-patches. The challenge is ungraded. Be ready to show the class a prompt
-that explains a surprising edit.
+patches. The challenge is ungraded. Pick one edit and trace it back to
+the prompt that led to it.
 
 Practice can be repeated. The first completed class score stays in
 `outputs/round/score.json`. To recover it after a restart, run the notebook

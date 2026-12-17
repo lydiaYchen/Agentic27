@@ -1,7 +1,8 @@
 # Lab 2 · Build an agent loop
 
-Open [lab.ipynb](lab.ipynb). In Lab 1 the model could ask to run a tool.
-Here you'll write the program that runs it and sends the result back.
+Open [lab.ipynb](lab.ipynb). In Lab 1 a supplied runner handled the
+calendar tools. Here you'll write the program that runs a tool and sends
+the result back to the model.
 Your first task is to help the model find a delivery code in one file,
 copy it to another and check that the copy is right.
 
