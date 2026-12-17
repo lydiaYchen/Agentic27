@@ -11,10 +11,12 @@ import socket
 import subprocess
 import sys
 import time
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from huggingface_hub import hf_hub_download
 from openai import OpenAI
+
+import refactor
 
 MODEL = "LiquidAI/LFM3-1.7B-GGUF"
 REVISION = "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
@@ -90,12 +92,17 @@ def metadata():
     return dict(model=MODEL, revision=REVISION, filename=WEIGHTS, sha256=DIGEST,
                 server=version, flags=FLAGS, python=sys.version, platform=platform.platform(),
                 cpu=cpu, source={p.name: digest(p) for p in Path(__file__).parent.glob("*.py")},
+                runner={name: digest(refactor.TEMPLATE / name) for name in refactor.FILES},
                 lock=digest(Path(__file__).resolve().parents[2] / "uv.lock"))
 
 
-def generate(client, system, prompt, grammar, limit):
-    args = dict(model="lab2-lfm3", temperature=0, seed=42, max_tokens=limit,
-                messages=[dict(role="system", content=system), dict(role="user", content=prompt)],
+def messages(system, prompt):
+    return [dict(role="system", content=system), dict(role="user", content=prompt)]
+
+
+def generate(client, system, prompt, grammar, limit, *, retry=False):
+    args = dict(model="lab2-lfm3", temperature=0.6 if retry else 0, seed=43 if retry else 42, max_tokens=limit,
+                messages=messages(system, prompt),
                 extra_body={"grammar": grammar})
     start = time.perf_counter()
     response = client.chat.completions.create(**args)
@@ -105,80 +112,191 @@ def generate(client, system, prompt, grammar, limit):
                 generated=response.usage.completion_tokens)
 
 
-def ask(client, system, user, labels, limit):
+def ask(client, system, user, labels, limit, *, retry=False):
     """Allow every valid action, without telling the model which one is correct."""
     grammar = "root ::= " + " | ".join(json.dumps(label) for label in labels)
-    call = generate(client, system, user, grammar, limit)
+    call = generate(client, system, user, grammar, limit, retry=retry)
     if call["text"] not in labels:
         raise ValueError(f"Unexpected selection: {call['text']}")
     return call
 
 
-def run(client, folder, task, memory="", policy=None, *, limited=False):
-    """Read the terminal log, choose the patch, then test the saved file once."""
-    if limited and not callable(policy):
-        raise ValueError("Pass your compaction policy for this run.")
-    task.create(folder)
-    system = "You are maintaining a Python command line tool."
-    calls, events = [], []
-    history = ""
+# A teaching limit. The real server has room for an unrestricted control run.
+WINDOW = 512
+SYSTEM = "Resume a Python refactor. The latest user instructions take priority over earlier plans and saved conventions."
+HANDOFF = "Write a terse handoff to another coding agent. Summarize the conversation. No code."
+SUMMARY_LIMIT = 72
+SUMMARY_LENGTH = " Use at most 25 words."
 
-    def prompt(instruction):
-        return f"{task.request}\n\n{history}\n\n{memory}\n{instruction}"
 
-    def summarize():
-        lines = [line for line in history.splitlines() if not line.startswith("$ ")]
-        numbered = "\n".join(f"{i}. {line}" for i, line in enumerate(lines, 1))
-        pairs = [f"{i} {j}" for i in range(1, len(lines)) for j in range(i + 1, len(lines) + 1)]
-        request = (f"{task.request}\n{memory}\n{numbered}\n"
-                   "Keep the two current requirements needed to patch the code. "
-                   "Ignore obsolete instructions and sample data. Return two line numbers in increasing order.")
-        call = ask(client, system, request, pairs, 10)
-        calls.append(dict(stage="compact", **call))
-        return "\n".join(lines[int(i) - 1] for i in call["text"].split())
+def count_input(client, system, prompt):
+    """Use the same chat template and tokenizer as the local inference server."""
+    base = str(client.base_url).removesuffix("/").removesuffix("/v1")
 
-    observations = task.observe(folder)
-    for i, observation in enumerate(observations, 1):
-        history = "\n".join(filter(None, [history, observation]))
-        if i == len(observations) or policy is None:
-            continue
-        before = history
-        forced = limited and i == 4 and not any(e["compact"] for e in events)
-        asked = False
+    def post(endpoint, **payload):
+        req = Request(base + endpoint, data=json.dumps(payload).encode(),
+                      headers={"Content-Type": "application/json"})
+        with urlopen(req, timeout=10) as response:
+            return json.load(response)
 
-        def decide(rubric):
-            nonlocal asked
-            if i % 2:
-                raise ValueError("Only call decide after commands 2 and 4.")
-            if asked:
-                raise ValueError("Call decide at most once per checkpoint.")
-            if not isinstance(rubric, str) or not 1 <= len(rubric.strip()) <= 400:
-                raise ValueError("Give decide a rubric of 1–400 characters.")
-            asked = True
-            call = ask(client, system, prompt(rubric + "\nAnswer COMPACT or CONTINUE."),
-                       ["COMPACT", "CONTINUE"], 10)
-            calls.append(dict(stage="decide", **call))
-            return call["text"] == "COMPACT"
+    text = post("/apply-template", messages=messages(system, prompt))["prompt"]
+    return len(post("/tokenize", content=text, add_special=True, parse_special=True)["tokens"])
 
-        compress = forced or policy(i, before, decide)
-        if type(compress) is not bool:
-            raise ValueError("Your compaction policy must return True or False.")
-        if compress and i % 2:
-            raise ValueError("Only compact after commands 2 and 4.")
-        if compress:
-            history = summarize()
-        events.append(dict(after=i, before=before, compact=compress, forced=forced, kept=history))
 
+def render(history):
+    return "\n".join(f"{m['role'].title()}: {m['content']}" for m in history)
+
+
+class WindowFull(Exception):
+    """Stop before sending a request that cannot fit."""
+
+
+class Session:
+    def __init__(self, client, start, folder, memory, window, *, retry=False):
+        self.client, self.start, self.folder = client, start, folder
+        self.retry = retry
+        self.memory, self.window = memory, window
+        self.calls, self.history = [], []
+        self.blocked = None
+
+    def add(self, role, content):
+        message = dict(role=role, content=content)
+        self.history.append(message)
+
+    def prompt(self, instruction, history=None):
+        return "\n\n".join(filter(None, (
+            "Saved context from earlier sessions:\n" + self.memory if self.memory else "",
+            render(self.history if history is None else history), instruction)))
+
+    def call(self, stage, instruction, options, limit, *, history=None):
+        prompt = self.prompt(instruction, history)
+        system = {"compact": HANDOFF, "reflect": "Explain one failed test and how to fix it on the next attempt. "
+                  "Use at most two short sentences."}.get(stage, SYSTEM)
+        required = count_input(self.client, system, prompt) + limit
+        if self.window is not None and required > self.window:
+            self.blocked = dict(stage=stage, tokens=required - limit, reserve=limit,
+                                required=required, prompt=prompt)
+            raise WindowFull
+        if options:
+            call = ask(self.client, system, prompt, options, limit, retry=self.retry)
+        else:
+            # Allow the project file suffixes without joining sentences like "edit.Now".
+            grammar = r'''root ::= sentence (" " sentence)?
+sentence ::= [a-zA-Z] ([^\n<>.?!] | ".py" | ".json")+ "."'''
+            call = generate(self.client, system, prompt, grammar, limit)
+        if call["tokens"] + limit != required:
+            raise RuntimeError("The server's prompt count differs from /apply-template. Check llama --version.")
+        self.calls.append(dict(stage=stage, reserve=limit, required=required, **call))
+        return call["text"]
+
+    def compact(self, history, instruction):
+        """Combine the selected history with any active memory."""
+        if not isinstance(instruction, str) or not 1 <= len(instruction.strip()) <= 400:
+            raise ValueError("Give the summarizer a 1–400 character instruction.")
+        if not history or not all(m in self.history for m in history):
+            raise ValueError("Pass messages from the active session to summarize.")
+        text = self.call("compact", instruction + SUMMARY_LENGTH, None, SUMMARY_LIMIT,
+                         history=history)
+        return dict(role="summary", content=text)
+
+    def resume(self):
+        """Choose which version to edit, then propose a patch from named operations."""
+        actions = {}
+        actions["Buffer"] = self.call("Buffer", "Use your cached copy unless the file may have changed. "
+                                      "Which copy of report.py will you edit?",
+                                      ["Reopen report.py", "Use cached buffer"], 12)
+        live = actions["Buffer"] == "Reopen report.py"
+        source = (self.folder / "report.py").read_text(encoding="utf-8") if live else self.start.buffer
+        self.add("assistant", actions["Buffer"])
+        self.add("tool", next(line.strip() for line in source.splitlines() if "trace =" in line))
+
+        # These are independent choices within one proposed patch, before any tests.
+        questions = {
+            "Events": ("What should record() do with events.jsonl?",
+                       ["Log every event", "Skip event log"]),
+            "Trace": ("What should finish() do with trace.json?",
+                      ["Save trace", "Skip trace"]),
+            "Display": ("Which events should record() print to the terminal?",
+                        ["Hide all events", "Show errors"]),
+            "Answer": ("How should finish() print the final answer?",
+                       ["Plain text", "JSON", "No answer"]),
+        }
+        for stage, (question, labels) in questions.items():
+            text = f"With {self.start.task.flag} enabled, {question} Choose one. " + " / ".join(labels)
+            actions[stage] = self.call(stage, text, labels, 12)
+        return actions
+
+
+def check_mask(before, after, keep):
+    if not isinstance(after, list) or len(before) != len(after):
+        raise ValueError("Return one message for each original message.")
+    tools = [i for i, m in enumerate(before) if m["role"] == "tool"]
+    hidden = set(tools[:max(0, len(tools) - keep)])
+    for i, msg in enumerate(before):
+        expected = dict(msg, content="(hidden)") if i in hidden else msg
+        if after[i] != expected:
+            raise ValueError(f"Check message {i + 1} ({msg['role']}) with keep={keep}.")
+
+
+def manage(session, mode, policy):
+    history = [m.copy() for m in session.history]
+    if mode in ("raw", "full", "retry"):
+        return history
+    if mode == "recent":
+        return history[-2:]
+    if mode == "mask":
+        result = policy(history, 1)
+        if history != session.history:
+            raise ValueError("Leave the original history unchanged.")
+        check_mask(session.history, result, 1)
+        return result
+    if mode != "handoff":
+        raise ValueError("Unknown context strategy.")
+    notes = []
+
+    latest = max(i for i, m in enumerate(history) if m["role"] == "user")
+
+    def summarize(older, instruction):
+        prefix = iter(session.history[:latest])
+        if not isinstance(older, list) or not older or any(m not in prefix for m in older):
+            raise ValueError("Summarize a selection of messages from before the latest user turn.")
+        if notes:
+            raise ValueError("Summarize once per handoff.")
+        note = session.compact(older, instruction)
+        notes.append(note.copy())
+        return note
+
+    result = policy(history, summarize)
+    if not notes or not isinstance(result, list) or result.count(notes[0]) != 1:
+        raise ValueError("Return a list containing the summary message once.")
+    if result != notes + session.history[latest:]:
+        raise ValueError("Follow the summary with the latest user message and everything after it.")
+    if history != session.history:
+        raise ValueError("Leave the original history unchanged.")
+    return result
+
+
+def run(client, folder, start, mode, policy=None, memory="", *, window=WINDOW, retry_context=None):
+    """Continue from a fresh copy of the saved worktree. No student files are touched."""
+    refactor.checkout(folder, start.files)
+    session = Session(client, start, folder, memory, None if mode == "full" else window,
+                      retry=mode == "retry")
+    session.history = list(start.history if retry_context is None else retry_context)
+    kept = []
     edits = {}
-    for name, options in task.edits.items():
-        instruction = (f"Replace the return expression in {name} using the latest requirements. "
-                       f"Choose one Python expression:\n" + "\n".join(options))
-        call = ask(client, system, prompt(instruction), options, 32)
-        calls.append(dict(stage=name, **call))
-        edits[name] = call["text"]
-    diff = task.patch(folder, edits)
-    row = dict(project=task.project, memory=memory, events=events, calls=calls, diff=diff,
-               history=history, peak=max(c["tokens"] for c in calls),
-               total=sum(c["tokens"] for c in calls), **task.grade(folder))
+    try:
+        session.history = manage(session, mode, policy)
+        kept = session.history.copy()
+        edits = session.resume()
+        patch = refactor.patch(folder, start, edits)
+        results = refactor.check(folder, start.task)
+    except WindowFull:
+        patch = ""
+        results = dict(tests={}, hits=0, correct=False, terminal="")
+    row = dict(memory=memory, mode=mode, calls=session.calls, trace=start.history,
+               kept=kept, history=render(session.history), window=session.window,
+               blocked=session.blocked, edits=edits, diff=patch, folder=str(folder),
+               peak=max((c["tokens"] for c in session.calls), default=0),
+               total=sum(c["tokens"] for c in session.calls), **results)
     dump(folder / "run.json", row)
     return row

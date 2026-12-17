@@ -1,0 +1,9 @@
+{
+  "events": [
+    {"kind": "tool", "text": "read_file(notes.md)"},
+    {"kind": "error", "text": "notes.md does not exist"},
+    {"kind": "tool", "text": "list_files()"},
+    {"kind": "tool", "text": "read_file(notes.txt)"}
+  ],
+  "answer": "The deadline is Friday."
+}

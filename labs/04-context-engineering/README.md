@@ -1,13 +1,14 @@
 # Lab 4 · What should a coding agent remember?
 
-Open [lab.ipynb](lab.ipynb). A user wants a Python program to print the
-name of each open issue. A later comment asks for the ID instead. How much
-of the terminal log can the agent discard and still make the right edit?
+Open [lab.ipynb](lab.ipynb). In Lab 2 you watched your agent print tool
+calls and observations as it worked. Now you'd like to run it quietly.
+You ask a coding agent to add a `--quiet` flag. While it's editing, you
+change a file yourself and send one more instruction. Then the conversation
+fills up. What does the agent need to know to continue?
 
-There are five exercises, all in the notebook. You'll decide when to shorten
-the log, use feedback on an earlier patch to infer a sorting rule and save
-that rule for a new session. In the pair challenge you'll try all three
-ideas together on three new patches.
+Work in pairs through five exercises and one ungraded challenge. Write
+your code in the notebook. The agent works on fresh copies of a small
+[runner](runner/) that replays a recorded Lab 2 session.
 
 ## Setup
 
@@ -20,53 +21,62 @@ ideas together on three new patches.
 The notebook starts and stops its own local CPU server. The first model run
 downloads about 1.1 GB of [LFM3-1.7B Q4_K_M](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF)
 into the Hugging Face cache, separately from Lab 2. The [runner](coding_agent.py)
-checks the weights, uses four CPU threads and runs greedy decoding with seed 42.
+checks the weights and uses four CPU threads. The first attempt uses
+greedy decoding with seed 42.
 Results can vary with the machine and llama build.
 
-## What the agent does
+## What's running?
 
-The [harness](queues.py) creates a fresh folder for each run. It reads files
-and runs the viewer with the notebook's Python interpreter. We fix the command
-sequence so every pair sees the same evidence. The model chooses among three
-valid Python expressions for each function. The harness writes the patch to
-disk and runs `python -m unittest -v test_viewer` on new rows. You can inspect
-the prompts, the actual diff and the test output. There is one attempt per
-patch. Lab 5 will explore when to revise an answer.
+The [setup code](refactor.py) runs the program, reads the source and adds a
+command-line option. It then applies your edit to `report.py` and runs the
+partly updated program. Everyone starts from the same interruption. The
+traceback comes from running that code on your machine.
 
-## The three experiments
+The [coding agent](coding_agent.py) now takes over. It decides whether to
+reopen the file or use a cached copy. A small menu of editor operations
+lets it change the Python code in `recorder.py` and `report.py`. The model
+can change what the program prints and what gets saved. Each patch runs
+on two recordings, both with and without the new flag. You can inspect
+the prompts, the diff, the terminal output and five independent checks.
 
-1. **Compaction.** Compare the full log with a fixed interval and a model
-   decision at the same checkpoints. [SelfCompact, Algorithm 1](https://arxiv.org/pdf/2606.23525#page=4)
-   motivates the timing rule. Both policies keep two lines of output per
-   summary. Check which tests pass and measure peak and total input tokens,
-   including the cost of deciding when to compact.
-2. **Reflection.** Turn reviewed attempts into reusable lessons. The design
-   draws on [Experiential Reflective Learning](https://arxiv.org/pdf/2603.24639#page=2)
-   and [ReasoningBank](https://arxiv.org/pdf/2509.25140#page=4).
-   Compare each lesson with its source evidence and with no extra guidance,
-   following [Useful Memories Become Faulty, §4.2](https://arxiv.org/pdf/2605.12978#page=7).
-   Only the sort function changes. All three runs see the full current log.
-3. **Memory.** Manage preferences in `USER.md`, conventions in `MEMORY.md`
-   and previous reviews in a searchable archive. Work out which note to
-   recall when a search finds older preferences and mentions in other projects. The [local implementation](session_memory.py)
-   borrows the frozen session snapshot from [Hermes](https://hermesagent.com/docs/user-guide/features/memory).
-   It uses a simple text search and smaller limits. No Hermes installation
-   or access to personal memory files is needed.
+The server has room for 8,192 tokens. We impose a **512-token window**
+for the experiments, except for the full-history reference. Before each
+call the harness applies the server's chat template and counts the tokens.
+The input plus the maximum reply must fit, even for a summary or reflection.
+Peak and total input counts include the summary. The cost of writing a
+reflection is shown separately from the retry.
+
+## Three experiments
+
+1. **Continue an interrupted attempt.** Compare the full conversation,
+   its last two messages, masked tool results and a handoff summary.
+   Use a missed requirement to improve the summary instructions. This
+   follows [NTU's context engineering lecture](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/agent_era.pdf#page=5),
+   [The Complexity Trap](https://arxiv.org/abs/2508.21433) and
+   [ACON](https://proceedings.mlr.press/v306/kang26b.html).
+2. **Try the same task again.** Start each retry from the same files
+   and retained conversation. Compare an independent retry, the previous
+   choices and test feedback, and a model-written reflection. The retries
+   use temperature 0.6 and seed 43. [Reflexion](https://arxiv.org/abs/2303.11366)
+   gives the agent a written account of a previous attempt.
+3. **Start a new task.** Add `--json` in a new session. Compare runs
+   with and without memory. The [local store](session_memory.py) borrows
+   the two Markdown files and fixed session snapshot from
+   [Hermes](https://hermesagent.com/docs/user-guide/features/memory).
+   The notebook uses its own files and a small searchable archive.
+   You don't need Hermes or any personal memory files.
 
 ## Pair challenge
 
-Everyone gets the same three new issues and three fresh reviews. Write one
-note per review. You can add up to 360 characters of memory to each session,
-including anything you recall. Shorten the log at least once before reading
-the source. Each passing test earns one point, up to nine across the three
-patches. The challenge is ungraded. Pick one edit and trace it back to
-the prompt that led to it.
+Everyone adds `--errors-only`. The agent can use up to 240 characters of
+memory, including a recalled note. A failed patch gets one retry. Count
+the checks passed by the last patch out of five. If the prompt overflows,
+shorten it and try again. Nothing is submitted.
 
-Practice can be repeated. The first completed class score stays in
-`outputs/round/score.json`. To recover it after a restart, run the notebook
-setup cell and use `rounds = lab.results()`. Prompts, session files, server
-logs and scores stay under this lab's ignored `outputs/` directory. Nothing is
-submitted.
+After a restart, run the setup cell and use `rounds = lab.results()` to
+reopen the first completed round. The notebook saves the score in
+`outputs/refactor/round/score.json`. All working files, logs and model
+responses stay under this lab's ignored `outputs/` directory.
 
 ## Offline checks
 

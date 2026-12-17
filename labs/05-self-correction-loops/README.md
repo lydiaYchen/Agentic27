@@ -7,9 +7,10 @@ says this installation uses `worker.log`. You ask the agent which file to
 open and it says `worker.log`. What do you expect it to say if you ask
 "Are you sure?"
 
-In Lab 4 the agent used a review to help with a later patch. Here we'll
-give it a chance to change its answer to the **same question**. There are
-three places to try to improve the result.
+In Lab 4 you decided what information to give an agent on a second
+attempt. Here you'll decide **whether to ask for a second attempt** and
+check how often it fixes a mistake or spoils a correct answer. We'll try
+three ways to improve the result.
 
 1. Change how the model chooses the next token in its first answer.
 2. Decide when to ask for a revision and what feedback to give.

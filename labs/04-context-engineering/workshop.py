@@ -1,17 +1,15 @@
 """Notebook helpers for compaction, reflection and cross-session memory."""
 
 import json
-from dataclasses import asdict
 from pathlib import Path
-import re
-from tempfile import TemporaryDirectory, mkdtemp
+from tempfile import mkdtemp
 
 import coding_agent
 from coding_agent import dump, metadata, serve, weights
-from queues import PROJECTS, cases
-from session_memory import BUDGET, Example, Memory, Snapshot, plan, save
+import refactor
+from session_memory import BUDGET, Memory, Snapshot, candidates, plan, save
 
-ROOT = Path(__file__).resolve().parent / "outputs"
+ROOT = Path(__file__).resolve().parent / "outputs" / "refactor"
 
 
 def new_run(prefix):
@@ -19,306 +17,319 @@ def new_run(prefix):
     return Path(mkdtemp(dir=ROOT, prefix=prefix + "-"))
 
 
-def sample():
-    task = next(cases())
-    with TemporaryDirectory() as tmp:
-        path = Path(tmp) / "demo"
-        task.create(path)
-        return task.observe(path)
+def start():
+    """Reproduce a single interruption. Even the first failed command runs on disk."""
+    path = new_run("demo")
+    start = refactor.interrupt(refactor.QUIET, path / "start")
+    dump(path / "trajectory.json", start.history)
+    print(coding_agent.render(start.history), flush=True)
+    with serve(path, weights()) as client:
+        raw = coding_agent.run(client, path / "raw", start, "raw")
+    budget(raw)
+    print("\nThe line the agent read, then the line now on disk")
+    for version in (start.buffer, start.files["report.py"]):
+        print(next(line.strip() for line in version.splitlines() if "trace =" in line))
+    return start
 
 
-def log():
-    print(next(cases()).request, "Sort by highest priority first.")
-    for i, result in enumerate(sample(), 1):
-        print(f"\n[{i}] {result}")
+def budget(row):
+    limit = row["window"] or coding_agent.WINDOW
+    print(f"\n{'Call':<14} {'Input':>6} {'Reserve':>8} {'Room':>6}   ({limit} tokens)")
+    calls = row["calls"] + ([row["blocked"]] if row["blocked"] else [])
+    for call in calls:
+        spare = limit - call["required"]
+        marker = "  would overflow" if spare < 0 else ""
+        print(f"{call['stage']:<14} {call['tokens']:6} {call['reserve']:8} {spare:6}{marker}")
 
 
-def check_policy(policy, *, adaptive):
-    """Check the callback contract without giving away a rubric."""
-    observations = sample()
-    for i in range(1, 5):
-        text = "\n".join(observations[:i])
-        for simulated in (True, False):
-            prompts = []
-
-            def decide(rubric):
-                if not isinstance(rubric, str) or not 1 <= len(rubric.strip()) <= 400:
-                    raise ValueError("Give decide a rubric of 1–400 characters.")
-                prompts.append(rubric)
-                return simulated
-
-            result = policy(i, text, decide)
-            if i % 2:
-                if prompts or result is not False:
-                    raise ValueError("After odd commands return False without calling decide.")
-                continue
-            if adaptive and (len(prompts) != 1 or result is not simulated):
-                raise ValueError("At each checkpoint call decide once and return its Boolean answer.")
-            if not adaptive and (prompts or result is not True):
-                raise ValueError("At each scheduled checkpoint, compact without calling decide.")
-        print(f"After command {i}:", prompts[0] if prompts else ("compact" if result else "continue"))
+def check_mask(mask, demo):
+    trace = demo.history
+    for keep in (0, 1, 2, 8):
+        for history in ([], trace[:1], trace[:5], trace, trace + trace[:2]):
+            original = [m.copy() for m in history]
+            result = mask(original, keep)
+            if original != history:
+                raise ValueError("Leave the original history unchanged. Copy the message dictionaries too.")
+            coding_agent.check_mask(history, result, keep)
+    print("Mask checks passed. With keep=1 the agent sees\n")
+    print(coding_agent.render(mask([m.copy() for m in trace], 1)))
 
 
-def show(row):
-    print(f"{row['project']} · {row['hits']}/{len(row['tests'])} tests · "
-          f"peak {row['peak']}, total {row['total']} input tokens")
-    print("  ".join(f"{name} {'PASS' if ok else 'FAIL'}" for name, ok in row["tests"].items()))
+def check_handoff(handoff, demo):
+    """Test the split without a model or a fixed message number."""
+    for extra in ([dict(role="assistant", content="Look for other callers.")], []):
+        history = demo.history[:3] + extra + demo.history[3:] + extra
+        session = coding_agent.Session(None, demo, None, "", coding_agent.WINDOW)
+        session.history = [m.copy() for m in history]
+        prompts = []
+
+        def preview(older, instruction):
+            if not isinstance(instruction, str) or not 1 <= len(instruction.strip()) <= 400:
+                raise ValueError("Give summarize a 1–400 character instruction.")
+            prompts.append((older, instruction))
+            return dict(role="summary", content="(preview)")
+
+        session.compact = preview
+        result = coding_agent.manage(session, "handoff", handoff)
+    older, instruction = prompts[0]
+    prompt = session.prompt(instruction + coding_agent.SUMMARY_LENGTH, older)
+    with serve(new_run("preview"), weights()) as client:
+        tokens = coding_agent.count_input(client, coding_agent.HANDOFF, prompt)
+    room = coding_agent.WINDOW - tokens - coding_agent.SUMMARY_LIMIT
+    print(f"Summary · {tokens} input + {coding_agent.SUMMARY_LIMIT} reserved · room {room}")
+    if room < 0:
+        raise ValueError("Send fewer older messages to summarize, then rerun this cell.")
+    print("Handoff checks passed. Your instruction\n" + instruction)
+    print("\nAfter compaction\n" + coding_agent.render(result))
 
 
-def inspect_log(row):
-    for event in row["events"]:
-        action = "compact" if event["compact"] else "continue"
-        print(f"After command {event['after']} → {action}", "(required)" if event["forced"] else "")
-        if event["compact"]:
-            print(event["kept"])
-    if row["events"]:
-        print("Maintainer comment", row["events"][2]["before"].splitlines()[-1], sep="\n")
-    print(row["diff"])
-    print("$ python -m unittest -v test_viewer")
-    print(row["terminal"].split("\n\n")[0])
+def table(rows):
+    names = refactor.CHECKS
+    print(f"{'Run':<10} " + " ".join(f"{n:>10}" for n in names) + "    Peak   Total")
+    for label, row in rows.items():
+        if row["blocked"]:
+            b = row["blocked"]
+            print(f"{label:<10} stopped before {b['stage']} ({b['required']} tokens needed)")
+            continue
+        marks = ["pass" if row["tests"][n] else "FAIL" for n in names]
+        print(f"{label:<10} " + " ".join(f"{mark:>10}" for mark in marks)
+              + f" {row['peak']:7} {row['total']:7}")
 
 
 def decisions(row):
     for i, call in enumerate(row["calls"]):
-        print(i, call["stage"], "→", call["text"], f"({call['tokens']} tokens)")
+        print(i, call["stage"], "→", call["text"], f"({call['tokens']} input tokens)")
+
+
+def inspect_history(row):
+    print("History at resume\n" + coding_agent.render(row["kept"]))
+    if row["memory"]:
+        print("\nSaved context\n" + row["memory"])
+    if row["blocked"]:
+        budget(row)
+        return
+    print("\nModel choices")
+    decisions(row)
+    print("\nChanges since the interruption\n" + (row["diff"] or "(empty patch)"))
+    print(row["terminal"].split("\n\n")[0])
 
 
 def inspect_call(row, index):
+    if row["blocked"]:
+        budget(row)
+        return
     call = row["calls"][index]
-    print(call["request"]["messages"][-1]["content"])
+    for message in call["request"]["messages"]:
+        print(message["content"], end="\n\n")
     print("Model chose", call["text"])
 
 
-def compare_compaction(fixed, adaptive):
-    path = new_run("timing")
-    task = next(cases())
+def compare_compaction(demo, mask, handoff):
+    path = new_run("resume")
     rows = {}
     with serve(path, weights()) as client:
-        for label, policy in [("full", None), ("fixed", fixed), ("adaptive", adaptive)]:
-            print(label, flush=True)
-            row = coding_agent.run(client, path / label, task,
-                                  "Sort by highest priority first.", policy)
-            rows[label] = row
-            print("Summaries after commands", [e["after"] for e in row["events"] if e["compact"]])
-            show(row)
+        for label, policy in [("full", None), ("recent", None), ("mask", mask), ("handoff", handoff)]:
+            print(f"Running {label}…", end=" ", flush=True)
+            rows[label] = coding_agent.run(client, path / label, demo, label, policy)
+    print("\n")
+    table(rows)
     return rows
 
 
-def practice(client, folder, final=False):
-    examples = []
-    for task in cases(final, practice=True):
-        row = coding_agent.run(client, folder / task.project, task)
-        trace = row["history"] + "\n" + row["diff"]
-        item = Example(task.project, task.request, trace, row["correct"], task.feedback())
-        dump(folder / task.project / "review.json", asdict(item))
-        examples.append(item)
-        print("Reviewed", item.project, flush=True)
-    return tuple(examples)
+def evidence(start, edits, results):
+    """Report observed choices and checks. Never attach a reference patch."""
+    return {
+        "request": start.task.request,
+        "update": start.task.steer,
+        "actions": edits.copy(),
+        "tests": results["tests"].copy(),
+        "output": results["terminal"].split("\n\n")[0],
+    }
 
 
-def prepare():
-    path = new_run("reviews")
+def review(demo, row):
+    """Reuse the actual handoff attempt, or demonstrate a logging bug on perfect runs."""
+    if row["blocked"]:
+        raise ValueError("No patch to review. Shorten the input to summarize and repeat the comparison.")
+    if row["correct"]:
+        print("All checks passed. Replaying a supplied failure that skips the event log.")
+        folder = new_run("example") / "patch"
+        refactor.checkout(folder, demo.files)
+        edits = dict(row["edits"], Events="Skip event log")
+        refactor.patch(folder, demo, edits)
+        attempt = evidence(demo, edits, refactor.check(folder, demo.task))
+    else:
+        attempt = evidence(demo, row["edits"], row)
+    print(json.dumps(attempt, indent=2, ensure_ascii=False))
+    return attempt
+
+
+def raw_feedback(attempt):
+    choices = ", ".join(attempt["actions"].values())
+    verdicts = ", ".join(f"{k} {'passed' if v else 'failed'}" for k, v in attempt["tests"].items())
+    return f"{choices}.\n{verdicts}.\n{attempt['output']}"
+
+
+def reflection_prompt(attempt, reflect):
+    prompts = []
+
+    def write(evidence, instruction):
+        if prompts:
+            raise ValueError("Call write once per attempt.")
+        if not all(isinstance(x, str) and x.strip() for x in (evidence, instruction)):
+            raise ValueError("Give write a description of the evidence and an instruction.")
+        if len(evidence) + len(instruction) > 1000:
+            raise ValueError("Use at most 1,000 characters for evidence and instruction together.")
+        prompts.append(evidence + "\n\n" + instruction)
+        return prompts[0]
+
+    result = reflect(json.loads(json.dumps(attempt)), write)
+    if not prompts or result != prompts[0]:
+        raise ValueError("Return the result of write(evidence, instruction).")
+    return result
+
+
+def preview(attempt, reflect):
+    print("Reflection prompt\n" + reflection_prompt(attempt, reflect))
+
+
+def reflect_once(client, path, start, attempt, reflect):
+    """The reflection is itself a model call, subject to the same window."""
+    session = coding_agent.Session(client, start, None, "", coding_agent.WINDOW)
+    prompt = reflection_prompt(attempt, reflect)
+    try:
+        note = session.call("reflect", prompt, None, 80)
+    except coding_agent.WindowFull as exc:
+        raise ValueError("Reflection prompt too long. Include less evidence.") from exc
+    call = session.calls[0]
+    dump(path / "reflection.json", dict(attempt=attempt, call=call))
+    print(f"Reflection · {call['tokens']} input tokens\n{note}", flush=True)
+    if call["finish"] == "length":
+        print("The note reached its reply limit. Try asking for a shorter reflection.")
+    return note
+
+
+def retry(demo, first, attempt, reflect):
+    """Branch from the same files and retained conversation in all three conditions."""
+    path = new_run("retry")
+    rows = {}
     with serve(path, weights()) as client:
-        return practice(client, path)
+        note = reflect_once(client, path, demo, attempt, reflect)
+        for label, text in [("fresh", ""), ("feedback", raw_feedback(attempt)), ("reflection", note)]:
+            print(f"Running {label}…", end=" ", flush=True)
+            history = list(first["kept"])
+            if text:
+                history.append(dict(role=label, content=text))
+            rows[label] = coding_agent.run(client, path / label, demo, "retry", retry_context=history)
+    print("\n")
+    table(rows)
+    return note, rows
 
 
-def collect(examples, reflect, generate):
-    """Use the same checks for a preview and a live run."""
-    written = []
-    menus = []
-
-    def write(key, evidence, instruction, *, options=None):
-        if len(written) >= 3:
-            raise ValueError("Use at most three calls to write.")
-        validate_prompt(key, evidence, instruction, options)
-        menus.append(tuple(options or ()))
-        if menus[-1] != menus[0]:
-            raise ValueError("Use the same options, in the same order, for every review.")
-        item = generate(key, evidence, instruction, options, len(written) + 1)
-        written.append(item)
-        return item
-
-    result = reflect(examples, write)
-    if result is None:
-        raise ValueError("reflect returned None. Return your list of memories after the loop.")
-    if not isinstance(result, (list, tuple)):
-        raise ValueError("Return a list of three memories.")
-    items = tuple(result)
-    if not items or any(item not in written for item in items):
-        raise ValueError("Return the three complete memory objects created by write.")
-    if sorted(item.key for item in items) != sorted(PROJECTS):
-        raise ValueError("Return one note per project. Use Issues, Builds and Reviews as keys.")
-    return items
-
-
-def preview(examples, reflect):
-    """Try the student's grouping and prompt without calling LFM3."""
-    def sample(key, evidence, instruction, options, number):
-        if number == 1:
-            print("First prompt", evidence, instruction, sep="\n\n")
-            if options:
-                print("Options", options)
-        return Memory(key, evidence, "(preview)")
-
-    items = collect(examples, reflect, sample)
-    print("\nReturned keys", [item.key for item in items])
-
-
-def validate_prompt(key, evidence, instruction, options):
-    if not all(isinstance(s, str) and s.strip() for s in (key, evidence, instruction)):
-        raise ValueError("Pass nonempty strings for key, evidence and instruction.")
-    if options is not None:
-        if (not isinstance(options, (tuple, list)) or not 2 <= len(options) <= 5
-                or any(not isinstance(x, str) or not re.fullmatch(r"[A-Z][a-zA-Z ,'-]{3,83}\.", x)
-                       for x in options) or len(set(options)) != len(options)):
-            raise ValueError("Use 2–5 distinct sentences of 5–85 characters. Start with a capital and end with a period.")
-    if len(evidence) + len(instruction) > 1600:
-        raise ValueError("Keep evidence and instruction together within 1600 characters.")
-
-
-def learn(client, folder, examples, reflect):
-    def generate(key, evidence, instruction, options, number):
-        system = "Infer a coding preference for a future patch from the review. Write one short instruction."
-        prompt = f"{evidence}\n\n{instruction}"
-        if options:
-            prompt += "\nChoose one rule:\n" + "\n".join(options)
-            call = coding_agent.ask(client, system, prompt, options, 72)
-        else:
-            system = "Write one short imperative in at most seven words. Name the sort key and direction. No explanation."
-            grammar = """root ::= [A-Z] [a-zA-Z ,'-]{3,83} "." """
-            call = coding_agent.generate(client, system, prompt, grammar, 72)
-        if not call["text"] or not call["text"].endswith("."):
-            raise ValueError("Incomplete note. Try a more specific instruction.")
-        item = Memory(key, evidence, call["text"])
-        dump(folder / f"note-{number}.json", dict(item=asdict(item), call=call))
-        return item
-
-    items = collect(examples, reflect, generate)
-    dump(folder / "memory.json", [asdict(item) for item in items])
-    return items
-
-
-def build(examples, reflect):
-    path = new_run("notes")
-    with serve(path, weights()) as client:
-        return learn(client, path, examples, reflect)
-
-
-def store(examples, notes, remember):
-    book = save(new_run("store") / "profile", examples, notes, remember)
+def store(attempt, note, remember):
+    book = save(new_run("profile") / "memory", attempt, note, remember)
     print(book.path)
     print(book.snapshot().render())
     return book
 
 
-def archived_project(book):
-    """Find the preference deliberately left out of the two active slots."""
-    keys = {line.split(": ", 1)[0] for line in book.snapshot().user.splitlines()}
-    return next(m for m in PROJECTS if m not in keys)
-
-
 def check_recall(recall):
-    """Check ambiguous matches even when the student's active slots hide them."""
-    snapshot = Snapshot("Builds: Refer to the Issues queue.", "")
-    current = Memory("Issues", "recent review", "Most urgent first.", 7)
-    older = Memory("Issues", "earlier review", "Oldest first.", 3)
-    unrelated = Memory("Dashboard", "Compare Issues with Builds.", "One line per team.", 9)
+    """A keyword in a note need not be the key of that note."""
+    snapshot = Snapshot("Editing: Reopen files.", "Trace: Save the Events summary.")
+    current = Memory("Events", "recent review", "Current rule.", 7)
+    older = Memory("Events", "earlier review", "Old rule.", 3)
+    unrelated = Memory("Website", "Compare Events and Trace.", "Another rule.", 9)
 
-    def check_one(project, matches, expected):
+    def check_one(area, matches, expected):
         def search(query):
-            return matches.copy() if query.casefold() == project.casefold() else []
+            if area == "Trace":
+                raise ValueError("Skip search when the key is already in MEMORY.")
+            return matches.copy() if query.casefold() == area.casefold() else []
 
         try:
-            hit = recall(project, snapshot, search)
+            hit = recall(area, snapshot, search)
         except (IndexError, ValueError) as exc:
-            raise ValueError(f"Check how you handle missing or unrelated matches for {project}.") from exc
+            raise ValueError(f"Check active keys and missing matches for {area}.") from exc
         if hit != expected:
-            raise ValueError(f"Unexpected result for {project}. Check the key, revision and whether "
-                             "the preference is already in the snapshot.")
+            raise ValueError(f"Unexpected result for {area}. Check the key, revision and active entries.")
 
     for hits in ([older, current, unrelated], [current, unrelated, older]):
-        check_one("Issues", hits, current)
-    check_one("Builds", [Memory("Builds", "review", "Latest first.")], None)
-    check_one("Reviews", [Memory("Dashboard", "Summarize Reviews.", "One line per team.")], None)
-    check_one("Deployments", [], None)
+        check_one("Events", hits, current)
+    check_one("Trace", [unrelated], None)
+    check_one("Events", [unrelated], None)
+    check_one("Events", [], None)
     print("Recall checks passed.")
 
 
 def check(book, recall):
-    plans = plan(book, PROJECTS, recall)
-    active = set(book._read("USER"))
-    for project, text in plans.items():
-        print(f"\n{project} · {len(text)}/{BUDGET} characters\n{text}")
-        keys = [line.split(": ", 1)[0] for line in text.splitlines()]
-        if project not in keys:
-            print("Missing preference. Check your search query and return value.")
-        if len(keys) != len(set(keys)):
-            print("Duplicate preference. Check which project the session needs before searching.")
-        if any(key not in (project, "Corrections") and key not in active for key in keys):
-            print("Wrong project recalled. Check the key of the memory you returned.")
+    check_recall(recall)
+    text = plan(book, recall)
+    print(f"\nFresh session · {len(text)}/{BUDGET} characters\n{text}")
 
 
-def compare(notes):
-    """Isolate reflection from compaction and storage for a matched comparison."""
-    path = new_run("compare")
+def transfer(handoff, book, recall):
+    path = new_run("transfer")
+    start = refactor.interrupt(refactor.JSON, path / "start")
+    print(start.task.request, start.task.steer, sep="\n", flush=True)
     rows = {}
     with serve(path, weights()) as client:
-        for task in cases(order_only=True):
-            item = next(m for m in notes if m.key == task.project)
-            print(f"\n{task.project} · {item.note}", flush=True)
-            rows[task.project] = {}
-            for label, text in [("none", ""), ("raw", item.evidence), ("note", item.note)]:
-                print(label, flush=True)
-                row = coding_agent.run(client, path / task.project / label, task, text)
-                rows[task.project][label] = row
-                show(row)
-    for label in ("none", "raw", "note"):
-        print(f"{label} · {sum(r[label]['tests']['order'] for r in rows.values())}/3 order tests")
+        for label, context in [("none", ""), ("memory", plan(book, recall))]:
+            rows[label] = coding_agent.run(client, path / label, start, "handoff", handoff, context)
+    table(rows)
     return rows
 
 
-def rehearse(policy, book, recall, project):
-    task = next(t for t in cases() if t.project == project)
-    memory = plan(book, PROJECTS, recall)[project]
-    path = new_run("rehearsal")
-    with serve(path, weights()) as client:
-        row = coding_agent.run(client, path / project, task, memory, policy, limited=True)
-    show(row)
-    return row
-
-
-def challenge(policy, reflect, remember, recall, output=None):
+def challenge(handoff, reflect, book, recall, output=None):
+    """One common task and at most one retry. Reopening a score makes no model calls."""
     path = Path(output) if output is not None else ROOT / "round"
     score = path / "score.json"
     if score.exists():
-        raise FileExistsError("Already scored. Use lab.results() to reopen your round.")
+        print("Opening the saved round.")
+        return results(path)
+    memory = plan(book, recall)
     path.mkdir(parents=True, exist_ok=True)
     run = Path(mkdtemp(dir=path, prefix="run-"))
     dump(run / "metadata.json", metadata())
-    rows = []
+    start = refactor.interrupt(refactor.ERRORS, run / "start")
+    print(start.task.request, start.task.steer, sep="\n", flush=True)
     with serve(run, weights()) as client:
-        examples = practice(client, run / "practice", final=True)
-        notes = learn(client, run, examples, reflect)
-        for item in notes:
-            print(f"{item.key} · {item.note}", flush=True)
-        book = save(run / "profile", examples, notes, remember)
-        plans = plan(book, PROJECTS, recall)
-        for task in cases(final=True):
-            row = coding_agent.run(client, run / "test" / task.project, task,
-                                  plans[task.project], policy, limited=True)
-            rows.append(row)
-            print("Finished", task.project, flush=True)
+        last = "first"
+        row = coding_agent.run(client, run / last, start, "handoff", handoff, memory)
+        if not row["correct"] and not row["blocked"]:
+            attempt = evidence(start, row["edits"], row)
+            note = reflect_once(client, run, start, attempt, reflect)
+            history = row["kept"] + [dict(role="reflection", content=note)]
+            last = "retry"
+            row = coding_agent.run(client, run / last, start, "retry", memory=memory, retry_context=history)
+    if row["blocked"]:
+        print("No score saved. Shorten the context and run the challenge again.")
+        budget(row)
+        return {name: json.loads((run / name / "run.json").read_text(encoding="utf-8"))
+                for name in ("first", "retry") if (run / name / "run.json").exists()}
     with score.open("x", encoding="utf-8") as f:
-        json.dump(dict(score=sum(r["hits"] for r in rows), run=run.name), f)
+        json.dump(dict(score=row["hits"], run=run.name, last=last), f)
     return results(path)
 
 
 def results(output=None):
     path = Path(output) if output is not None else ROOT / "round"
     score = json.loads((path / "score.json").read_text(encoding="utf-8"))
-    folder = path / score["run"] / "test"
-    rows = [json.loads((folder / m / "run.json").read_text(encoding="utf-8")) for m in PROJECTS]
-    for row in rows:
-        show(row)
-    print(f"{score['score']}/9 tests · {sum(r['correct'] for r in rows)}/3 complete patches")
+    folder = path / score["run"]
+    rows = {name: json.loads((folder / name / "run.json").read_text(encoding="utf-8"))
+            for name in ("first", "retry") if (folder / name / "run.json").exists()}
+    table(rows)
+    print(f"{score['score']}/5 checks passed on the last attempt")
     return rows
+
+
+def revise(demo, previous, handoff):
+    """Try one change to the compression instructions without rerunning the controls."""
+    path = new_run("revise")
+    with serve(path, weights()) as client:
+        row = coding_agent.run(client, path / "revised", demo, "handoff", handoff)
+    if row["kept"]:
+        print("Revised summary\n" + row["kept"][0]["content"])
+    table({"original": previous, "revised": row})
+    if row["blocked"]:
+        raise ValueError("Shorten the selection in Exercise 2, then rerun this revised handoff.")
+    return row

@@ -1,313 +1,280 @@
-"""Scripted tests. No llama server, model download or completed student copy required."""
+"""Script the model only. The runner and its file checks execute in temporary directories."""
 
 from contextlib import nullcontext
 import json
-import sys
 from pathlib import Path
+import sys
 
 import nbformat
 import pytest
 
 LAB = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(LAB))
-import coding_agent
+import coding_agent as agent
+import refactor
 import workshop as lab
-from queues import PROJECTS, cases
-from session_memory import Book, Example, Memory, plan, save
+from session_memory import Book, Memory, plan, save
 sys.path.pop(0)
 
 
 @pytest.fixture
-def scripted(monkeypatch):
-    """Choose the first visible option or continue. Never consult the answer key."""
-    def ask(client, system, prompt, labels, limit):
-        answer = "CONTINUE" if "CONTINUE" in labels else next(iter(labels))
-        return dict(text=answer, tokens=len(prompt.split()), choices=list(labels),
-                    request={"messages": [{"content": system}, {"content": prompt}]})
+def scripted(monkeypatch, tmp_path):
+    def generate(client, system, prompt, grammar, limit, *, retry=False):
+        text = "A short note."
+        if grammar.startswith('root ::= "'):
+            text = json.loads(grammar.split(" ::= ")[1].split(" | ")[0])
+        return dict(text=text, tokens=len(prompt.split()), finish="stop",
+                    request=dict(messages=agent.messages(system, prompt), retry=retry))
 
-    monkeypatch.setattr(coding_agent, "ask", ask)
-    monkeypatch.setattr(coding_agent, "generate", lambda *a: dict(text="Sample instruction."))
+    monkeypatch.setattr(agent, "generate", generate)
+    monkeypatch.setattr(agent, "count_input", lambda client, system, prompt: len(prompt.split()))
     monkeypatch.setattr(lab, "serve", lambda *a: nullcontext(None))
     monkeypatch.setattr(lab, "weights", lambda: None)
     monkeypatch.setattr(lab, "metadata", lambda: {"scripted": True})
+    monkeypatch.setattr(lab, "ROOT", tmp_path / "outputs")
 
 
 @pytest.fixture
-def reviews():
-    return tuple(Example(key, f"Usual {key} viewer", "trace", False, "feedback") for key in PROJECTS)
+def demo(tmp_path):
+    return refactor.interrupt(refactor.QUIET, tmp_path / "start")
 
 
-@pytest.fixture
-def notes():
-    return tuple(Memory(key, "raw evidence", f"Sample note {key}.") for key in PROJECTS)
-
-
-def sample_book(items, book):
-    # Fixtures represent the files after editing, independently of the exercise.
-    (book.path / "USER.md").write_text(
-        f"Issues: {items[0].note}\nBuilds: {items[1].note}", encoding="utf-8")
-    (book.path / "MEMORY.md").write_text(
-        "Corrections: A maintainer correction overrides the original issue.", encoding="utf-8")
-
-
-def test_review_and_new_projects_use_same_preference():
-    seen = set()
-    preferences = []
-    for final in (False, True):
-        current = []
-        for review, task in zip(cases(final, True), cases(final), strict=True):
-            assert review.project == task.project
-            assert review.sort == task.sort
-            current.append(task.sort)
-            for t in (review, task):
-                ids = {r["id"] for r in t.data()}
-                assert ids.isdisjoint(seen)
-                seen.update(ids)
-            approved = [line.split()[0] for line in review.feedback().splitlines()[3:]]
-            key = ("name", "priority", "created")[review.sort]
-            expected = sorted(review.data(), key=lambda row: row[key], reverse=review.sort != 0)
-            assert approved == [row["name"] for row in expected]
-        assert sorted(current) == [0, 1, 2]
-        preferences.append(current)
-    assert all(a != b for a, b in zip(*preferences, strict=True))
-
-
-@pytest.mark.parametrize("final", [False, True])
-def test_real_patches_and_independent_tests(tmp_path, final):
-    for t in cases(final):
-        folder = tmp_path / t.project
-        t.create(folder)
-        assert t.grade(folder)["hits"] == 0
-        observations = t.observe(folder)
-        assert len(observations) == 5
-        assert t.states[t.target] in observations[0]
-        assert str(t.data()[0]) in observations[1]
-        assert str(t.data(test=True)[0]) not in observations[1]
-        changes = dict(include=t.edits["include"][t.target], order=t.edits["order"][t.sort],
-                       display=t.edits["display"][t.field])
-        with pytest.raises(ValueError, match="Unknown"):
-            t.patch(folder, dict(changes, order="unlisted()"))
-        diff = t.patch(folder, changes)
-        assert all(f"+    return {c}" in diff for c in changes.values())
-        assert t.grade(folder)["correct"]
-        # A bad display must not cost either of the other points.
-        (folder / "inbox.py").write_text((folder / "inbox.py").read_text().replace(
-            "return " + changes["display"], "return None"))
-        result = t.grade(folder)
-        assert result["hits"] == 2
-        assert result["tests"] == dict(include=True, order=True, display=False)
-
-
-def test_compaction_drops_rows_and_counts_every_call(tmp_path, scripted):
-    task = next(cases())
-    row = coding_agent.run(None, tmp_path / "a", task, policy=lambda i, *args: i == 2)
-    assert [e["after"] for e in row["events"] if e["compact"]] == [2]
-    assert len(row["events"][1]["kept"].splitlines()) == 2
-    lost = str(task.data()[0])
-    assert lost in row["events"][1]["before"]
-    for call in row["calls"]:
-        if call["stage"] in task.edits:
-            assert lost not in call["request"]["messages"][-1]["content"]
-    assert row["peak"] == max(c["tokens"] for c in row["calls"])
-    assert row["total"] == sum(c["tokens"] for c in row["calls"])
-    assert row["hits"] == task.grade(tmp_path / "a")["hits"]
-
-
-def test_forced_checkpoint_preserves_source(tmp_path, scripted):
-    task = next(cases())
-    row = coding_agent.run(None, tmp_path / "b", task, policy=lambda *a: False, limited=True)
-    assert [e["forced"] for e in row["events"]] == [False, False, False, True]
-    assert "def include(row):" in row["calls"][-1]["request"]["messages"][-1]["content"]
-    assert len(row["events"][-1]["kept"].splitlines()) == 2
-
-
-@pytest.mark.parametrize("policy", [
-    None, lambda *a: None, lambda *a: 1, lambda *a: True,
-    lambda i, h, ask: ask("early"), lambda i, h, ask: False if i == 1 else ask(""),
-    lambda i, h, ask: False if i == 1 else ask("first") or ask("second"),
-])
-def test_policy_checks(policy, scripted, tmp_path):
-    with pytest.raises(ValueError):
-        coding_agent.run(None, tmp_path / "bad", next(cases()), policy=policy, limited=True)
-
-
-def test_adaptive_check_rejects_ignored_result():
-    with pytest.raises(ValueError, match="Boolean"):
-        lab.check_policy(lambda *a: False, adaptive=True)
-
-
-def test_review_uses_no_memory_and_adds_feedback_after_execution(scripted, tmp_path):
-    items = lab.practice(None, tmp_path)
-    for item, task in zip(items, cases(practice=True), strict=True):
-        assert item.feedback == task.feedback()
-        row = json.loads((tmp_path / item.project / "run.json").read_text())
-        assert row["memory"] == "" and row["events"] == []
-        assert item.trace.endswith(row["diff"])
-        assert item.feedback not in str(row["calls"])
-
-
-def test_writer_preview_and_live_match(scripted, reviews, tmp_path, capsys):
-    def reflect(items, write):
-        return [write(item.project, item.feedback, "question",
-                      options=["Option one.", "Option two."]) for item in items]
-    lab.preview(reviews, reflect)
-    assert "Option one." in capsys.readouterr().out
-    items = lab.learn(None, tmp_path, reviews, reflect)
-    assert items[0] == Memory("Issues", "feedback", "Option one.")
-    call = json.loads((tmp_path / "note-1.json").read_text())["call"]
-    assert "feedback\n\nquestion" in call["request"]["messages"][-1]["content"]
-
-
-@pytest.mark.parametrize("callback", [
-    lambda e, w: None, lambda e, w: "string", lambda e, w: [Memory("k", "e", "manual")],
-    lambda e, w: [w("k", "e", "i") for _ in range(4)],
-    lambda e, w: [w("k", "e", "i")], lambda e, w: [w("", "e", "i")],
-    lambda e, w: [w("k", "a" * 1600, "i")],
-    lambda e, w: [w("k", "e", "i", options=["Only one."])],
-    lambda e, w: [w("k", "e", "i", options=["Same.", "Same."])],
-    lambda e, w: [w(k, "e", "i", options=["Common.", k + "."]) for k in PROJECTS],
-])
-def test_preview_catches_invalid_reflection(reviews, callback):
-    with pytest.raises(ValueError):
-        lab.preview(reviews, callback)
-
-
-def test_memory_round_trip_snapshot_and_lookup(tmp_path, reviews, notes):
-    book = save(tmp_path / "profile", reviews, notes, sample_book)
-    old = book.snapshot()
-    book.put("MEMORY", "Corrections", "New convention.")
-    reopened = Book(book.path)
-    assert old.memory != reopened.snapshot().memory
-    hits = reopened.search("REVIEWS")
-    assert notes[2] in hits
-    assert {(m.key, m.revision) for m in hits} == {("Reviews", 1), ("Reviews", 2), ("Dashboard", 4)}
-    assert reopened.search("tomorrow") == []
-    assert "feedback" not in old.render() and "Reviews" not in old.render()
-    recalled = plan(reopened, PROJECTS, lambda m, snap, query: next(x for x in query("Reviews") if x == notes[2]))
-    assert all(notes[2].note in text and "raw evidence" not in text for text in recalled.values())
-    with pytest.raises(ValueError, match="from search"):
-        plan(book, PROJECTS, lambda *a: "arbitrary note")
-
-
-def test_budget_includes_recall_and_newlines(tmp_path, reviews, notes):
-    book = save(tmp_path / "profile", reviews, notes, sample_book)
-    book.put("MEMORY", "Corrections", "x" * 280)
-    assert len(book.snapshot().render()) <= 360
-    with pytest.raises(ValueError, match="360"):
-        plan(book, PROJECTS, lambda m, snap, query: next(x for x in query("Reviews") if x == notes[2]))
-
-
-def test_archive_is_separate_from_active_preferences(tmp_path, reviews, notes):
-    with pytest.raises(ValueError, match="USER"):
-        save(tmp_path / "bad", reviews, notes, lambda *a: None)
-
-
-def test_profile_includes_space_for_archived_note(tmp_path, reviews, notes):
-    long_notes = [Memory(m.key, "evidence", "n" * 105) for m in notes]
-    with pytest.raises(ValueError, match="shorter notes"):
-        save(tmp_path / "long", reviews, long_notes, sample_book)
-
-
-def test_forgotten_preference_and_corrupted_convention(tmp_path, reviews, notes, capsys):
-    book = save(tmp_path / "valid", reviews, notes, sample_book)
-    assert lab.archived_project(book) == "Reviews"
-    lab.check(book, lambda *args: None)
-    assert capsys.readouterr().out.count("Missing preference") == 1
-
-    def corrupted(items, book):
-        sample_book(items, book)
-        book.put("MEMORY", "Corrections", "Some unrelated entry.")
-
-    with pytest.raises(ValueError, match="convention"):
-        save(tmp_path / "corrupted", reviews, notes, corrupted)
-
-
-def test_comparison_uses_identical_files_and_three_contexts(notes, scripted, tmp_path, monkeypatch):
-    monkeypatch.setattr(lab, "ROOT", tmp_path)
-    results = lab.compare(notes)
-    for m in notes:
-        runs = results[m.key]
-        assert [r["memory"] for r in runs.values()] == ["", m.evidence, m.note]
-        assert all(r["events"] == [] for r in runs.values())
-        windows = [[call["choices"] for call in row["calls"]] for row in runs.values()]
-        assert windows[0] == windows[1] == windows[2]
-        assert len({row["history"] for row in runs.values()}) == 1
-        assert all(list(row["tests"]) == ["order"] for row in runs.values())
-
-
-def test_round_frozen_before_testing_and_reopen(scripted, tmp_path):
-    visited = []
-
-    def recall(project, snapshot, search):
-        assert not list(tmp_path.glob("run-*/test"))
-        visited.append(project)
-        return None
-
-    def sample(items, write):
-        return [write(e.project, "dummy", "dummy") for e in items]
-
-    rows = lab.challenge(lambda *args: False, sample, sample_book, recall, tmp_path)
-    assert visited == list(PROJECTS)
-    assert lab.results(tmp_path) == rows
-    assert len(rows) == 3
-    assert json.loads((tmp_path / "score.json").read_text())["score"] == sum(r["hits"] for r in rows)
-    with pytest.raises(FileExistsError):
-        lab.challenge(None, None, None, None, tmp_path)
-
-
-def test_notebook_is_a_clean_exercise():
-    book = nbformat.read(LAB / "lab.ipynb", as_version=4)
-    nbformat.validate(book)
-    code = [c for c in book.cells if c.cell_type == "code"]
-    for cell in code:
-        assert cell.outputs == [] and cell.execution_count is None
-        compile(cell.source, "lab.ipynb", "exec")
+def test_student_notebook():
+    doc = nbformat.read(LAB / "lab.ipynb", as_version=4)
+    nbformat.validate(doc)
+    code = [cell for cell in doc.cells if cell.cell_type == "code"]
+    assert len({c.id for c in doc.cells}) == len(doc.cells)
     assert sum("raise NotImplementedError" in c.source for c in code) == 5
     assert sum("lab.challenge(" in c.source for c in code) == 1
+    for cell in code:
+        assert not cell.outputs and cell.execution_count is None
+        compile(cell.source, "lab.ipynb", "exec")
 
 
-def test_check_catches_wrong_project_and_duplicate(tmp_path, reviews, notes, capsys):
-    book = save(tmp_path / "profile", reviews, notes, sample_book)
-    lab.check(book, lambda project, snapshot, search: search("Issues")[0])
-    output = capsys.readouterr().out
-    assert "Missing preference" in output and "Duplicate preference" in output
-    lab.check(book, lambda project, snapshot, search: search("Reviews")[0])
-    assert "Wrong project" in capsys.readouterr().out
+@pytest.mark.parametrize("task", [refactor.QUIET, refactor.JSON, refactor.ERRORS])
+def test_real_interruption_and_complete_patch(tmp_path, task):
+    pristine = refactor.snapshot(refactor.TEMPLATE)
+    folder = tmp_path / "files"
+    start = refactor.interrupt(task, folder)
+    assert task.run_id not in agent.render(start.history)
+    assert start.buffer == pristine["report.py"] and task.run_id in start.files["report.py"]
+    assert "TypeError" in start.history[-1]["content"]
+    assert task.flag in start.files["run_agent.py"]
+    edits = {"Buffer": "Reopen report.py", "Events": "Log every event", "Trace": "Save trace",
+             "Display": "Show errors" if task.errors else "Hide all events", "Answer": task.final}
+    diff = refactor.patch(folder, start, edits)
+    assert "recorder.py" in diff and "report.py" in diff
+    assert refactor.check(folder, task)["hits"] == len(refactor.CHECKS)
+    assert refactor.snapshot(refactor.TEMPLATE) == pristine
 
 
-def test_round_can_resume_after_early_failure(scripted, tmp_path):
-    with pytest.raises(ValueError, match="reflect returned None"):
-        lab.challenge(lambda *args: False, lambda *args: None, sample_book, None, tmp_path)
-    assert not (tmp_path / "score.json").exists()
-    assert not list(tmp_path.glob("run-*/test"))
-
-
-def test_compaction_comparison_uses_same_request_and_actual_tests(scripted, tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(lab, "ROOT", tmp_path)
-    result = lab.compare_compaction(lambda step, *_: step % 2 == 0, lambda *args: False)
-    assert result["full"]["history"] == result["adaptive"]["history"]
-    assert len(result["fixed"]["history"]) < len(result["full"]["history"])
-    assert len({r["memory"] for r in result.values()}) == 1
-    for row in result.values():
-        lab.inspect_log(row)
-    assert "test_display" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("bad_recall", [
-    lambda p, s, search: None,
-    lambda p, s, search: search(p)[0],
-    lambda p, s, search: max(search(p), key=lambda hit: hit.revision),
-    lambda p, s, search: next((m for m in search(p) if m.key == p), None),
+@pytest.mark.parametrize("key,choice,failed", [
+    ("Buffer", "Use cached buffer", "My edit"),
+    ("Answer", "JSON", "Terminal"),
+    ("Display", "Show errors", "Terminal"),
+    ("Events", "Skip event log", "Events"),
+    ("Trace", "Skip trace", "Trace"),
 ])
-def test_stale_or_unrelated_search_hits_fail_the_preview(bad_recall):
+def test_independent_failures(scripted, demo, tmp_path, monkeypatch, key, choice, failed):
+    ask = agent.ask
+
+    def override(*args, **kwargs):
+        result = ask(*args, **kwargs)
+        if choice in args[3]:
+            result["text"] = choice
+        return result
+
+    monkeypatch.setattr(agent, "ask", override)
+    row = agent.run(None, tmp_path / "attempt", demo, "full")
+    assert row["edits"][key] == choice
+    assert [k for k, ok in row["tests"].items() if not ok] == [failed]
+    assert row["hits"] == 4
+    assert refactor.snapshot(tmp_path / "start") == demo.files
+
+
+def test_normal_output_regression(scripted, demo, tmp_path):
+    folder = tmp_path / "patch"
+    agent.run(None, folder, demo, "full")
+    report = folder / "report.py"
+    report.write_text(report.read_text().replace("Answer:", "Result:"))
+    tests = refactor.check(folder, demo.task)["tests"]
+    assert not tests["Normal"] and tests["Terminal"]
+
+
+def test_preflight_stops_before_inference(scripted, demo, tmp_path, monkeypatch):
+    monkeypatch.setattr(agent, "generate", lambda *a, **kw: pytest.fail("unexpected generation"))
+    row = agent.run(None, tmp_path / "small", demo, "raw", window=1)
+    assert row["blocked"]["stage"] == "Buffer" and not row["calls"]
+    assert not row["tests"] and not row["diff"] and row["total"] == 0
+    assert refactor.snapshot(tmp_path / "small") == demo.files
+
+
+def test_exact_window_and_count_drift(scripted, demo, monkeypatch):
+    s = agent.Session(None, demo, None, "", 4)
+    assert s.call("test", "one two", ["Yes"], 2) == "Yes"
+    monkeypatch.setattr(agent, "count_input", lambda *a: 1)
+    with pytest.raises(RuntimeError, match="count differs"):
+        s.call("test", "one two", ["Yes"], 2)
+
+
+def test_mask_detects_mutation_and_missing_user(demo):
+    def mutate(history, keep):
+        if history:
+            history[0]["content"] = "changed"
+        return history
+
+    with pytest.raises(ValueError, match="unchanged"):
+        lab.check_mask(mutate, demo)
+    with pytest.raises(ValueError, match="one message"):
+        lab.check_mask(lambda h, k: [m for m in h if m["role"] == "tool"], demo)
+    with pytest.raises(ValueError, match="keep=0"):
+        lab.check_mask(lambda h, k: h.copy(), demo)
+    assert demo.history[0]["content"] == demo.task.request
+
+
+@pytest.mark.parametrize("bad", [
+    lambda h, s: h,
+    lambda h, s: [s(h, "Everything.")],
+    lambda h, s: [s(h[:1], ""), *h[-3:]],
+    lambda h, s: [s(h[:1], "Brief."), s(h[:1], "Again.")],
+    lambda h, s: [s(h[:1], "Brief."), *h[-2:]],
+    lambda h, s: [s(h[:2][::-1], "Reversed."), *h[-3:]],
+])
+def test_handoff_rejects_lost_steering_and_invalid_selections(scripted, demo, bad):
     with pytest.raises(ValueError):
-        lab.check_recall(bad_recall)
+        lab.check_handoff(bad, demo)
 
 
-def test_missing_project_has_competing_archive_entries(tmp_path, reviews, notes):
-    book = save(tmp_path / "profile", reviews, notes, sample_book)
-    for m in notes:
-        matches = book.search(m.key)
-        assert any(x.key != m.key and x.revision > m.revision for x in matches)
-        assert any(x.key == m.key and x.revision < m.revision for x in matches)
-        assert matches.count(m) == 1
+def fixed_handoff(history, summarize):
+    # A fixture for the known ten-message transcript, not a general policy.
+    assert len(history) == 10
+    return [summarize(history[:1], "Summarize.")] + history[7:]
+
+
+def test_handoff_window_applies_to_summary(scripted, demo, tmp_path):
+    row = agent.run(None, tmp_path / "blocked", demo, "handoff", fixed_handoff, window=65)
+    assert row["blocked"]["stage"] == "compact" and not row["calls"]
+
+
+def test_summary_and_comparison_are_logged(scripted, demo, tmp_path):
+    row = agent.run(None, tmp_path / "patch", demo, "handoff", fixed_handoff)
+    assert [c["stage"] for c in row["calls"]] == ["compact", "Buffer", "Events", "Trace", "Display", "Answer"]
+    assert row["kept"][1:] == demo.history[7:] and row["trace"] == demo.history
+    assert row["total"] == sum(c["tokens"] for c in row["calls"])
+    assert row["peak"] == max(c["tokens"] for c in row["calls"])
+    assert all(c["required"] <= row["window"] for c in row["calls"])
+    assert json.loads((tmp_path / "patch/run.json").read_text()) == row
+    lab.inspect_history(row)
+    lab.inspect_call(row, -1)
+
+
+def test_reflection_control_and_isolation(scripted, demo, tmp_path):
+    first = agent.run(None, tmp_path / "first", demo, "handoff", fixed_handoff)
+    assert first["correct"]
+    attempt = lab.review(demo, first)
+    assert not attempt["tests"]["Events"] and first["tests"]["Events"]
+    note, rows = lab.retry(demo, first, attempt, lambda a, w: w(a["update"], "Diagnose."))
+    assert rows["fresh"]["kept"] == first["kept"]
+    assert rows["feedback"]["kept"][-1]["content"] == lab.raw_feedback(attempt)
+    assert rows["reflection"]["kept"][-1]["content"] == note
+    for row in rows.values():
+        assert row["kept"][:len(first["kept"])] == first["kept"]
+        assert row["calls"][0]["request"]["retry"]
+        assert row["diff"] == first["diff"]
+    assert len({r["folder"] for r in rows.values()}) == 3
+
+
+@pytest.mark.parametrize("bad", [
+    lambda a, w: None,
+    lambda a, w: "Pretend output",
+    lambda a, w: w("", "Explain"),
+    lambda a, w: w("x" * 1000, "Explain"),
+    lambda a, w: w("One", "Explain") + w("Two", "Explain"),
+])
+def test_invalid_reflection(bad):
+    with pytest.raises(ValueError):
+        lab.preview({}, bad)
+
+
+def preset(items, book):
+    # Supply the final file contents directly to test the archive in isolation.
+    (book.path / "USER.md").write_text(f"Editing: {items[2].note}")
+    (book.path / "MEMORY.md").write_text(f"Trace: {items[3].note}")
+
+
+@pytest.fixture
+def profile(tmp_path):
+    return save(tmp_path / "profile", {"output": "one run"}, "A note.", preset)
+
+
+def test_frozen_snapshots_and_archive(profile):
+    before = profile.snapshot()
+    profile.put("USER", "Extra", "First")
+    profile.put("USER", "Extra", "Second")
+    after = profile.snapshot()
+    profile.remove("USER", "Extra")
+    assert profile.snapshot() == before and before != after
+    assert "Extra: Second" in after.user and "First" not in after.user
+    assert [m.key for m in profile.search("events")] == ["Events", "Events", "Website"]
+    assert [m.revision for m in profile.search("TRACE")] == [1, 2, 5]
+    assert "one run" in (profile.path / "sessions.json").read_text()
+    assert "one run" not in before.render()
+
+
+@pytest.mark.parametrize("section,key,text", [
+    ("OTHER", "Key", "value"), ("USER", "Key: a", "value"),
+    ("MEMORY", "two\nlines", "value"), ("USER", "Key", "a\nb"), ("USER", "Key", ""),
+])
+def test_invalid_entries(tmp_path, section, key, text):
+    with pytest.raises(ValueError):
+        Book(tmp_path).put(section, key, text)
+
+
+def test_rejects_stale_storage_and_oversize_prompt(tmp_path, profile):
+    with pytest.raises(ValueError, match="editing preference"):
+        save(tmp_path / "old", {}, "", lambda *a: None)
+    with pytest.raises(ValueError, match="matching"):
+        plan(profile, lambda *a: Memory("Other", "fake", "invented"))
+    with pytest.raises(ValueError, match="at most one"):
+        plan(profile, lambda area, snap, search: search(area)[0])
+    profile.put("MEMORY", "Long", "x" * 250)
+    with pytest.raises(ValueError, match="characters"):
+        plan(profile, lambda *a: None)
+
+
+@pytest.mark.parametrize("bad", [
+    lambda area, snap, search: None,
+    lambda area, snap, search: search(area)[0],
+    lambda area, snap, search: max(search(area), key=lambda m: m.revision),
+    lambda area, snap, search: next((m for m in search(area) if m.key == area), None),
+])
+def test_recall_rejects_unrelated_and_outdated_items(bad):
+    with pytest.raises(ValueError):
+        lab.check_recall(bad)
+
+
+def test_transfer_resets_history(scripted, profile):
+    runs = lab.transfer(fixed_handoff, profile, lambda *a: None)
+    assert runs["none"]["trace"] == runs["memory"]["trace"]
+    assert "ci-17" not in runs["memory"]["history"]
+    assert not runs["none"]["memory"]
+    assert runs["memory"]["memory"] == profile.snapshot().render()
+
+
+def test_challenge_records_actual_last_patch_and_reopens(scripted, profile, tmp_path):
+    out = tmp_path / "round"
+    rows = lab.challenge(fixed_handoff, lambda a, w: w(a["update"], "Review."), profile,
+                         lambda *a: None, out)
+    assert list(rows) == ["first", "retry"]
+    assert rows["first"]["memory"] == rows["retry"]["memory"]
+    assert rows["retry"]["kept"][-1]["role"] == "reflection"
+    assert rows["retry"]["hits"] == json.loads((out / "score.json").read_text())["score"]
+    assert lab.challenge(None, None, None, None, out) == rows
+
+
+def test_overflow_does_not_lock_round(scripted, profile, tmp_path, monkeypatch):
+    out = tmp_path / "round"
+    monkeypatch.setattr(agent, "count_input", lambda *a: 1000)
+    rows = lab.challenge(fixed_handoff, None, profile, lambda *a: None, out)
+    assert rows["first"]["blocked"]["stage"] == "compact"
+    assert not (out / "score.json").exists()
