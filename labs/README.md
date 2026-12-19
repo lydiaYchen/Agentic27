@@ -1,18 +1,21 @@
 # Labs
 
-Each lab has its own numbered directory:
+See the [course schedule](../README.md#Detailedschedule) for quizzes and project deadlines.
 
-1. [Tool Use & Function Calling Benchmarking](01-tool-use-and-function-calling/)
-2. [Agentic Harness Engineering](02-agentic-harness-engineering/)
-3. [KV Cache](03-kv-cache/lab.ipynb)
-4. [Context Engineering](04-context-engineering/lab.ipynb)
-5. [Self-Correction Loops](05-self-correction-loops/)
-6. [Self-Improving Systems](06-self-improving-systems/)
-7. [Self-Evolving Architectures](07-self-evolving-architectures/)
+| Lab | Week | Topic |
+| --- | --- | --- |
+| 1 | 3 (Mar 8) | [Tool Use & Function Calling Benchmarking](01-tool-use-and-function-calling/) |
+| 2 | 4 (Mar 15) | [Agentic Harness Engineering](02-agentic-harness-engineering/) |
+| 3 | 5 (Mar 22) | [KV Cache](03-kv-cache/lab.ipynb) |
+| 4 | 7 (Apr 5) | [Context Engineering](04-context-engineering/lab.ipynb) |
+| 5 | 8 (Apr 12) | [Self-Correction Loops](05-self-correction-loops/) |
+| 6 | 10 (Apr 26) | [Self-Evolving Architectures](06-self-evolving-architectures/) |
+| 7 | 11 (May 3) | [Adversarial Attacks](07-adversarial-attacks/) |
+| 8 | 12 (May 10) | [Defenses & Guardrails](08-defenses-and-guardrails/) |
 
 Labs 1, 3 and 4 run in Jupyter. In Lab 2 the notebook is only a guide: you
 write code in `agent.py` and run the agent in a terminal. Lab 5 has a
-design plan. Labs 6 and 7 are placeholders.
+design plan. Labs 6–8 are placeholders.
 
 Models:
 

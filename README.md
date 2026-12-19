@@ -1,4 +1,3 @@
-
 :warning: **We are making significant changes to the evaluation of the course, compared to the previous year. The content will only be finalized by the end of the first week of the semester.**
 
 <!-- vscode-markdown-toc -->
@@ -36,11 +35,11 @@ This repository contains the materials of the **MSc Agentic Systems** course run
 
 ##  2. <a name='Coursedescription'></a>Course description
 
-Today's artificial intelligence landscape is rapidly shifting from static generative models to autonomous, multi-step agentic systems. Agentic AI systems are capable of reasoning, planning, executing tools, and adapting dynamically to solve complex real-world tasks. However, building and deploying agentic systems that meet high performance, reliability, and safety standards while efficiently managing computational constraints remains a significant technical challenge. To build production-grade agentic applications, it is essential to master both full-stack agent orchestration and the underlying systems engineering—from low-level key-value (KV) cache management to distributed optimization.
+Today's artificial intelligence landscape is rapidly shifting from static generative models to autonomous, multi-step agentic systems. Agentic AI systems are capable of reasoning, planning, executing tools, and adapting dynamically to solve complex real-world tasks. However, building and deploying agentic systems that meet high performance, reliability, and safety standards while efficiently managing computational constraints remains a significant technical challenge. To build production-grade agentic applications, it is essential to master both full-stack agent orchestration and the underlying systems engineering—from low-level key-value (KV) cache management to self-evolving agents.
 
 A real-world implementation of this paradigm is Klarna’s OpenAI-powered AI Assistant. Moving far beyond traditional rule-based chatbots, this agentic system executes dynamic multi-step tasks by integrating directly with live backend payment systems, verifying account histories, and autonomously resolving refunds or payment disputes. In production, the assistant managed 2.3 million customer conversations in its first month alone—performing the workload equivalent of 700 full-time agents while slashing average resolution times from 11 minutes down to under two minutes.
 
-The goal of this course is to provide students with the core foundations, systems-level optimizations, and practical skills required to design, improve, and secure agentic AI systems. Through hands-on architecture design and experimental evaluation, students will learn how to build effective agent harnesses, engineer context dynamically, implement self-correction and self-improving loops, scale training via distributed SGD, and protect systems using modern guardrails, activation steering, and privacy-preserving techniques.
+The goal of this course is to provide students with the core foundations, systems-level optimizations, and practical skills required to design, improve, and secure agentic AI systems. Through hands-on architecture design and experimental evaluation, students will learn how to build effective agent harnesses, engineer context dynamically, implement self-correction, self-improving and self-evolving loops, and protect systems against attacks using defenses, guardrails, and agentic safety techniques.
 
 The course covers the following topics.
 
@@ -53,14 +52,13 @@ The course covers the following topics.
 * **Part II: Improving Agentic Systems**
   * Context Engineering
   * Self-Correction
-  * Distributed SGD
   * Self-Improving
+  * Self-Evolving
 
 * **Part III: Robustness of Agentic Systems**
-  * Self-Evolving
-  * Attacks/Defenses for LLMs
-  * Safety: Guardrails & Activation Steering
-  * Privacy for LLMs
+  * Attacks on LLMs
+  * Defenses for LLMs
+  * Agentic Safety
 
 
 
@@ -79,13 +77,13 @@ Lydia is the responsible instructor of this course and can be reached at **lydia
 
 ##  4. 🏆 <a name='Learningobjectives'></a>Learning objectives
 
-LO1. Understand the core architectures, harnesses, and memory systems of agentic AI, including tool use and KV caching.
+LO1. Explain how LLMs become agentic systems, and describe their core building blocks: tool use and function calling, agent harnesses, and system support such as KV caching.
 
-LO2. Improve agent performance through context engineering, self-correction, self-improving loops, and distributed SGD.
+LO2. Benchmark and improve agent performance through context engineering and self-correction.
 
-LO3. Design resilient, self-evolving agents hardened against adversarial attacks, prompt injections, and privacy risks.
+LO3. Design agents that learn from feedback and experience through self-improving and self-evolving loops.
 
-LO4. Implement runtime safety mechanisms and operational controls using guardrails, activation steering, and trajectory benchmarks.
+LO4. Analyze attacks on LLMs and agentic systems, such as jailbreaks and prompt injection, and implement defenses and safety mechanisms to mitigate them.
 
 
 ## 5. ⏱️ <a name='Expectation'></a> Workload and Expectations
@@ -101,9 +99,9 @@ This course has no final exam; instead, the grade is largely determined through 
 
 1. **Labs (0%):** Each lab provides hands-on exercises that connect the concepts covered in the course with practical coding implementations. The first part of each lab is dedicated to students working on the exercises, while the second part is led by the TA, who will address students' questions and discuss common challenges. We strongly encourage students to attend the labs and work through the exercises together, as this will help them learn the course materials more effectively and prepare for the project. **Additional content and concepts covered in the labs will also be included in the quizzes.** We expect students to spend an average of 4–6 hours per week on this course.
    
-2. <a name="Quizzes"></a>**Quizzes (30%):** Quiz 1 takes place in week 8 and Quiz 2 in week 13. Each quiz accounts for 15% of the grade and covers 3–5 weeks of material, depending on the subject. The exact format of each quiz will be announced during the corresponding lab. The key purpose of the quizzes is to ensure that students have a sufficient understanding of **the materials covered in the course and labs.**
+2. <a name="Quizzes"></a>**Quizzes (30%):** Quiz 1 takes place in week 9 and Quiz 2 in week 14. Each quiz accounts for 15% of the grade and covers 5–6 weeks of material, depending on the subject. The exact format of each quiz will be announced during the corresponding lab. The key purpose of the quizzes is to ensure that students have a sufficient understanding of **the materials covered in the course and labs.**
 
-3. **Group project (70%):** The group project consists of a project report and a presentation. Students will develop a GAI application and optimize its performance. There will be an initial proposal in week 6, followed by an in-class interim discussion with each team in week 10. The final report will be due in week 14, with a 20-minute presentation in week 14 as well. The project grading criteria are described below.
+3. **Group project (70%):** The group project consists of a project report and a presentation. Students will develop a GAI application and optimize its performance. There will be an initial proposal in week 7, followed by an in-class interim discussion with each team in week 10. The 20-minute presentation takes place in week 15, and the final report is due on June 4. The project grading criteria are described below.
 
 
 
@@ -120,10 +118,10 @@ This course has no final exam; instead, the grade is largely determined through 
 
 - Group size: 2-3 students
 - Schedule: 
-  - Initial proposal: week 6
+  - Initial proposal: week 7
   - Interim meeting: week 10
-  - Report due: week 14
-  -  Presentation/interview: week 14
+  - Presentation/interview: week 15
+  - Report due: June 4
 
 
 
@@ -137,20 +135,23 @@ At the end of each project phase we will conduct a short interview (20 minutes p
 
 | **Week** | **Lecture Topic** | **Lab Topic** |
 | :--- | :--- | :--- |
-| Week 1 (Feb 23) | 1. Introduction to Agentic Systems | No lab |
-| Week 2 (Mar 2) | 2. Agentic Benchmark: Tool Use and Function Calling | Tool Use & Function Calling Benchmarking |
-| Week 3 (Mar 9) | 3. Harness of Agentic Systems | Agentic Harness Engineering |
-| Week 4 (Mar 16) | 4. System and KV Cache | KV Cache |
-| Week 5 (Mar 23) | 5. Context Engineering | Context Engineering |
-| Week 6 (Mar 30) | Easter Holiday - No class | Easter Holiday - No Lab |
-| Week 7 (Apr 6) | 6. Self-Correction | Self-Correction Loops |
-| Week 8 (Apr 13) | 7. Distributed SGD | **Quiz 1** |
-| Week 9 (Apr 20) | 8. Self-Improving | Self-Improving |
-| Week 10 (Apr 27) | 9. Self-Evolving | Self-Evolving Architectures (Project Midterm) |
-| Week 11 (May 4) | 10. Attacks/Defenses for LLMs | Adversarial Attacks & Defenses |
-| Week 12 (May 11) | 11. Safety: Guardrails & Activation Steering | Guardrails & Activation Steering |
-| Week 13 (May 18) | 12. Privacy for LLMs | **Quiz 2** |
-| Week 14 (May 25) | Project Presentation |  |
+| Week 1 (Feb 22) | 1. Introduction: From LLMs to Agentic Systems | No-Lab |
+| Week 2 (Mar 1) | Neuchâtel Independence Day - No class | No-Lab |
+| Week 3 (Mar 8) | 2. Agentic Benchmark: Tool Use and Function Calling | Tool Use & Function Calling Benchmarking |
+| Week 4 (Mar 15) | 3. Harness of Agentic Systems | Agentic Harness Engineering |
+| Week 5 (Mar 22) | 4. System and KV Cache | KV Cache |
+| Week 6 (Mar 29) | Easter Break (Mar 26 – Apr 2) - No class | Easter Break - No Lab |
+| Week 7 (Apr 5) | 5. Context Engineering | Context Engineering, **Project Proposal** |
+| Week 8 (Apr 12) | 6. Self-Correction | Self-Correction Loops |
+| Week 9 (Apr 19) | 7. Self-Improving | **Quiz 1** |
+| Week 10 (Apr 26) | 8. Self-Evolving | Self-Evolving Architectures, **Project Midterm** |
+| Week 11 (May 3) | 9. Attacks on LLMs | Adversarial Attacks |
+| Week 12 (May 10) | 10. Defenses for LLMs | Defenses & Guardrails |
+| Week 13 (May 17) | Whit Monday - No class | Project Work |
+| Week 14 (May 24) | 11. Agentic Safety | **Quiz 2** |
+| Week 15 (May 31) | Project Meeting | **Project Presentation** (report due Jun 4) |
+
+Public holidays without classes: Mar 1 (Neuchâtel Independence Day), May 1 (Labour Day), May 6–7 (Ascension), May 17 (Whit Monday). Courses end on Jun 4, 2027. See the [UniNE academic calendar](https://www.unine.ch/etudier/en/learn-more/calendrier-universitaire/).
 
 ## 8. <a name='Relevantreferences'></a>Relevant references
 
@@ -160,9 +161,3 @@ At the end of each project phase we will conduct a short interview (20 minutes p
 * **Stanford University CS224N (NLP with Deep Learning & Agents):** [Stanford CS224N Course Website](https://www.stanford.edu/class/cs224n/)
 * **MIT AI Studio (AI Agents and Agentic Web):** [MIT AI Studio Agentic Web Course](https://aiforimpact.github.io/fall25.html)
 * **National Taiwan University, Hung-yi Lee (Machine Learning 2026):** [AI Agents and Harness Engineering](https://speech.ee.ntu.edu.tw/~hylee/ml/2026-spring.php)
-
-
-
-
-
-

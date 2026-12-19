@@ -1,6 +1,6 @@
 # Lab 5 · Can an agent trust its first answer?
 
-**Design plan for April 6.** The notebook and CPU experiments are still to come.
+**Design plan for April 12.** The notebook and CPU experiments are still to come.
 
 Suppose a program normally writes its logs to `app.log`. A project guide
 says this installation uses `worker.log`. You ask the agent which file to
@@ -129,8 +129,8 @@ Inspect a training input. Did you accidentally include the grader's
 verdict or the later answer in a place where the model could see it
 before deciding?
 
-How might the mix of mistakes change as the model improves? Updating the
-model's weights is a possible follow-up after the Distributed SGD lecture.
+Next week's lecture covers self-improvement. If you trained the model on
+these examples, how might the mix of mistakes change on its next run?
 
 ## Pair challenge · When should you stop?
 
