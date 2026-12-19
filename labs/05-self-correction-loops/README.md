@@ -14,12 +14,13 @@ three ways to improve the result.
 
 1. Change how the model chooses the next token in its first answer.
 2. Decide when to ask for a revision and what feedback to give.
-3. Use the two attempts to prepare examples a model could learn from.
+3. Learn when to revise from earlier attempts and test that rule on new questions.
 
 The plan follows [Hung-yi Lee's NTU lecture on self-correction](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/Self-Correction.pdf#page=5).
-We'll use the same set of short questions throughout. Each has a document,
-a checklist and an independent grader. The agent can get feedback on a
-missed requirement. The grader keeps the answer key separate.
+We'll reuse the same practice questions throughout the exercises and
+reserve a separate set for the challenge. Each question has a document
+and a checklist. The checker can flag a missed requirement. Only the
+independent grader sees the answer key.
 
 ## 1. How much weight should the document get?
 
@@ -70,6 +71,12 @@ and inviting it to look for mistakes. Then let the checker point out a
 missed requirement. Find a case where the verdict changed. What in the
 feedback might explain the change?
 
+Save the checker comparison for Exercise 3. Use the same revision prompt
+and enough tokens to check and revise every practice draft, even when
+your loop would have stopped. Otherwise, how would you find out what a
+revision would have done in those cases? Save both answers, the checker
+feedback, the grader's verdicts and the token counts.
+
 ### Count both kinds of change
 
 Imagine ten first answers. Six are correct. After revision, five of those
@@ -111,44 +118,58 @@ and generated tokens of every call, including the first answer and any
 calls to a verifier. Token count gives us a rough way to compare the cost
 of the two methods.
 
-## 3. Which attempts could the model learn from?
+## 3. Can the agent learn when to revise?
 
-Go back to a correct answer that the agent changed for the worse. Which
-draft would you want a model to learn to keep? Now find a mistake that
-the agent fixed. What could it learn from seeing both drafts?
+Find a mistake the checker helped fix and a correct answer the revision
+spoiled. Cover up the revisions and grades. What could you have spotted
+before asking for a second answer?
 
-**Exercise 3.** Write a function that turns the practice runs into two
-sets of training examples. One set teaches the model whether to **stop**
-or **revise** after a first draft. The other shows how to repair a faulty
-draft. Include a repair only if the independent grader accepts it. Keep
-the challenge tasks out of both sets.
+**Exercise 3.** Use the saved practice runs from Exercise 2. First write
+your own rule for deciding whether to revise. Each partner should try
+one idea. Agree on a rule to keep for the challenge.
 
-Try your function on one example of each of the four outcomes from
-Exercise 2b. How many decisions and how many repairs should you get?
-Inspect a training input. Did you accidentally include the grader's
-verdict or the later answer in a place where the model could see it
-before deciding?
+Now let the agent learn a rule from the same runs. Give both rules the
+same information available after the check, such as the draft length and
+the number of requirements the checker flagged. Keep the revision and
+both grades out of the inputs.
 
-Next week's lecture covers self-improvement. If you trained the model on
-these examples, how might the mix of mistakes change on its next run?
+1. Compute the gain from revising each draft. Subtract the first grade
+   from the revised grade, counting a correct answer as 1 and a wrong
+   answer as 0. Check all four outcomes from Exercise 2b. A fix should
+   score +1, a spoiled answer −1 and either unchanged grade 0.
+2. Use the supplied code to fit a shallow regression tree on the practice
+   runs. Each leaf predicts the average gain for drafts that reach it.
+   Follow one draft through the tree and check the average by hand.
+3. Revise only when the predicted gain is positive. Find a draft where
+   the two rules disagree, if any. Which decision would you trust on a
+   new question?
 
-## Pair challenge · When should you stop?
+The language model stays fixed. What has the agent learned that it can
+carry over to the next task? We'll return to this question in next week's
+lecture on self-improvement.
 
-Work in pairs. Find a practice draft that improved after a revision and
-one that got worse. Could you have told them apart before seeing the
-revisions? Use the evidence available at that point to choose a stopping
-rule. Keep it fixed for the challenge.
+## Pair challenge · Can the learned rule beat yours?
 
-Everyone gets the same unseen tasks, the same first draft per task and
-the same token allowance. You can use the checker from Exercise 2. Count
-the first draft and any feedback against your allowance.
+Freeze both rules. Predict which of four strategies will get the most
+answers right on unseen questions. Compare always revising, never
+revising, following your handwritten rule and following the tree.
 
-Count the mistakes you fixed and the correct answers you lost. Did the
-extra calls improve the final score? Pick one decision where a different
-stopping rule might have helped. The challenge is ungraded.
+Everyone gets the same saved first drafts, checker feedback and token
+allowance per question. The notebook records all four decisions before
+revealing the saved revision and grades. Charge every strategy for the
+draft and check, and charge for the revision only when taken. The
+allowance covers all three calls. Replay requires no new model calls.
+
+Use your Exercise 2b scorer to count final correct answers, fixes and
+spoiled answers. If two strategies tie on correct answers, which used
+fewer tokens? This challenge is ungraded.
+
+Show of hands. Whose tree beat their handwritten rule? Who did best by
+never revising? Walk us through one decision that surprised you.
 
 ## References
 
 - [NTU, slides 18–19](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/Self-Correction.pdf#page=18) and [context-aware decoding](https://arxiv.org/abs/2305.14739) give the rule for combining token scores in Exercise 1.
 - [NTU, slides 31–43](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/Self-Correction.pdf#page=31) cover revision and verification. [Confidence vs. Critique, Table 2](https://arxiv.org/pdf/2412.19513#page=6) gives the two rates used in Exercise 2. See also [CorrectBench](https://arxiv.org/abs/2510.16062), [RefineBench](https://arxiv.org/abs/2511.22173) and [When To Solve, When To Verify](https://arxiv.org/abs/2504.01005).
+- [NTU, Self-Improving, slides 12–14 and 61](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/Self-Improving.pdf#page=12) connects correcting an answer to learning from it and considers the harness as part of the agent. Exercise 3 applies this idea to the decision to revise.
 - [NTU, slides 44–65](https://speech.ee.ntu.edu.tw/~hylee/ml/ml2026-course-data/Self-Correction.pdf#page=44) cover changing the model itself. [ReVISE](https://arxiv.org/abs/2502.14565) separates detecting a mistake from repairing it. [SCoRe](https://arxiv.org/abs/2409.12917) motivates using the model's own attempts as training data.
