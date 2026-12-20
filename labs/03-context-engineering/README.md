@@ -1,4 +1,4 @@
-# Lab 4 · What should a coding agent remember?
+# Lab 3 · What should a coding agent remember?
 
 Open [lab.ipynb](lab.ipynb). In Lab 2 you watched your agent print tool
 calls and observations as it worked. Now you'd like to run it quietly.
@@ -81,5 +81,5 @@ responses stay under this lab's ignored `outputs/` directory.
 ## Offline checks
 
 From the repository root, run
-`.venv/bin/python -m pytest -q labs/04-context-engineering/tests`.
+`.venv/bin/python -m pytest -q labs/03-context-engineering/tests`.
 These tests use scripted responses and require no weights or server.

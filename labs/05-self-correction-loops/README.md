@@ -7,7 +7,7 @@ says this installation uses `worker.log`. You ask the agent which file to
 open and it says `worker.log`. What do you expect it to say if you ask
 "Are you sure?"
 
-In Lab 4 you decided what information to give an agent on a second
+In Lab 3 you decided what information to give an agent on a second
 attempt. Here you'll decide **whether to ask for a second attempt** and
 check how often it fixes a mistake or spoils a correct answer. We'll try
 three ways to improve the result.

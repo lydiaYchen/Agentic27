@@ -193,7 +193,7 @@ is present, add `--solution` to use it.
   response's calls. Inspect the output before increasing `max_tokens` in the
   runner.
 - If the context fills up, start a fresh task. This loop does not compress
-  history. Lab 4 covers context engineering.
+  history. Lab 3 covers context engineering.
 - A `step_limit` result means the run exhausted its budget. Check how much of
   the task was completed rather than treating the stop as success.
 - Each shell call starts a fresh Bash process. If a later call needs a directory
