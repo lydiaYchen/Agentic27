@@ -139,9 +139,9 @@ At the end of each project phase we will conduct a short interview (20 minutes p
 | Week 2 (Mar 1) | Neuchâtel Independence Day - No class | No-Lab |
 | Week 3 (Mar 8) | 2. Agentic Benchmark: Tool Use and Function Calling | Tool Use & Function Calling Benchmarking |
 | Week 4 (Mar 15) | 3. Harness of Agentic Systems | Agentic Harness Engineering |
-| Week 5 (Mar 22) | 4. System and KV Cache | KV Cache |
+| Week 5 (Mar 22) | 4. Context Engineering | Context |
 | Week 6 (Mar 29) | Easter Break (Mar 26 – Apr 2) - No class | Easter Break - No Lab |
-| Week 7 (Apr 5) | 5. Context Engineering | Context Engineering, **Project Proposal** |
+| Week 7 (Apr 5) | 5. Agent Evaluation |  **Project Benchmark** |
 | Week 8 (Apr 12) | 6. Self-Correction | Self-Correction Loops |
 | Week 9 (Apr 19) | 7. Self-Improving | **Quiz 1** |
 | Week 10 (Apr 26) | 8. Self-Evolving | Self-Evolving Architectures, **Project Midterm** |
