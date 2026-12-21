@@ -8,21 +8,21 @@ See the [course schedule](../README.md#Detailedschedule) for quizzes and project
 | 2 | 4 (Mar 15) | [Agentic Harness Engineering](02-agentic-harness-engineering/) |
 | 3 | 5 (Mar 22) | [Context Engineering](03-context-engineering/lab.ipynb) |
 | 4 | 7 (Apr 5) | [Project Benchmark](../project.md) · Submission 1 |
-| 5 | 8 (Apr 12) | [Self-Correction Loops](05-self-correction-loops/) |
+| 5 | 8 (Apr 12) | [Self-Correction Loops](05-self-correction-loops/lab.ipynb) |
 | 6 | 10 (Apr 26) | [Self-Evolving Architectures](06-self-evolving-architectures/) |
 | 7 | 11 (May 3) | [Adversarial Attacks](07-adversarial-attacks/) · [Submission 2](../project.md#Submissions) |
 | 8 | 12 (May 10) | [Defenses & Guardrails](08-defenses-and-guardrails/) |
 
-Labs 1 and 3 run in Jupyter. In Lab 2 you follow the notebook, write code
+Labs 1, 3 and 5 run in Jupyter. In Lab 2 you follow the notebook, write code
 in `agent.py` and run the agent in a terminal. For Lab 4, see the
-[project requirements](../project.md#Submissions). Lab 5 has a design plan.
+[project requirements](../project.md#Submissions).
 Labs 6–8 are placeholders.
 
 Models:
 
-- **Lab 1** loads LFM3-1.7B with Transformers, so you can inspect the model's
+- **Labs 1 and 5** load LFM3-1.7B with Transformers, so you can inspect the model's
   token probabilities directly. [AgentDojo](https://agentdojo.spylab.ai/)
-  supplies a simulated calendar for the final exercise.
+  supplies a simulated calendar for Lab 1. Lab 5 runs Python patches against local tests.
 - **Labs 2 and 3** use a quantized (compressed) LFM3-1.7B served by the
   [llama CLI](02-agentic-harness-engineering/README.md#2-install-using-llamaapp).
   In Lab 2 you start the server yourself. The Lab 3 notebook starts its own
@@ -32,7 +32,7 @@ All labs share the repository-level `pyproject.toml`, `uv.lock`, and `.venv`.
 
 ## VS Code notebooks
 
-The kernel instructions below apply to Labs 1 and 3. For Lab 2, open the notebook to
+The kernel instructions below apply to Labs 1, 3 and 5. For Lab 2, open the notebook to
 read and write notes, then follow its terminal instructions.
 
 1. Open the **repository root folder** in VS Code.
