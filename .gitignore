@@ -12,3 +12,6 @@ labs/**/outputs/
 
 # Downloaded course materials for instructors. Not redistributed.
 references/
+
+#WIP course slides
+slides/
